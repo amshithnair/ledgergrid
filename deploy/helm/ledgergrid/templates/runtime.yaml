@@ -60,6 +60,12 @@ spec:
             - {name: BROKER, value: {{ $cfg.broker | quote }}}
             {{- $keys := list "PGPASSWORD" }}
             {{- if eq $role "api" }}
+            - name: OPERATOR_ACCOUNTS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $cfg.secret }}
+                  key: OPERATOR_ACCOUNTS
+                  optional: true
             {{- $keys = concat $keys (list "WRITER_TOKEN" "OPERATOR_TOKEN" "VIEWER_TOKEN") }}
             {{- end }}
             {{- range $key := $keys }}
