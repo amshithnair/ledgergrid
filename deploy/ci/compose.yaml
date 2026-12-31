@@ -7,6 +7,8 @@ services:
     build:
       target: proof
     volumes: !reset []
+    tmpfs:
+      - /tmp:exec,size=1536m
     environment:
       GOCACHE: /tmp/go-build
     image: ledgergrid-proof:${COMPOSE_PROJECT_NAME}
