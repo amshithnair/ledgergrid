@@ -36,7 +36,7 @@ The initial multi-stage builds used Go 1.26.5. Trivy 0.69.3 flagged HIGH or CRIT
 
 - Local image index sha256:0ea4a0d4a91ef1f588cb366cf32b71e8e3118b7952d572e21e76b3e482df1895
 - Trivy image scan, vulnerability scanner only, HIGH and CRITICAL filter, one Go binary, zero matching findings. This does not establish that every dependency or service is secure.
-- The patched multi-stage path and full Jenkins execution remain unverified. The earlier core race report predates the new toolchain.
+- The earlier core race report predates the new toolchain.
 
 The follow-up built the complete patched multi-stage image with Go 1.26.12. Trivy returned zero High or Critical findings for its Go binary. The live API smoke test with `--reconciliation-reference` confirmed that funding and repayment can share a business reference without producing a false `TYPE` exception. The funding manifest matched once and the unlisted repayment appeared as `UNEXPECTED`.
 
@@ -61,11 +61,21 @@ Counts represent journal transactions, expected batches and audit events. All ta
 
 Go 1.26.12 passed go test and go vet with the nomsgpack build tag and go mod verify. After the rollout, the lab host had under 300 MB free on C:. The three kind deployments were scaled to zero and only ledgergrid-phase6-control-plane was stopped. The Compose API, publisher and worker remained healthy, and the API readiness and Temporal web URLs both returned HTTP 200. See the [resume procedure](../runbooks/platform.md).
 
+The follow-up reran Terraform formatting, validation, and all four mock plans successfully using the installed Terraform 1.14.7 on D:.
+
 Terraform 1.14.7 initialized locally with the signed Google 7.10.0 provider and backend disabled. Validation passed. All four mock plans passed for foundation, VM, GKE and invalid mode. No cloud credentials, remote plan, apply, registry push, or paid infrastructure were used. The optional state module is outside the sandbox root.
 
 Helm lint and kubectl kustomize succeeded. The CI shell passed Bash syntax checking and its merged Compose configuration parsed. The initial Windows deployment failed with a /dev/stdin path error before creating the Secret. Passing JSON to kubectl over standard input fixed it.
 
 ## Jenkins pipeline follow-up (2026-12-31)
+
+Jenkins 2.596 ran the checked-in pipeline in a disposable Linux controller on this workstation. Build #1 passed module verification, Go vet, Go tests, the Trivy secret-scan stage, the frontend build, Helm lint and rendering, and Argo CD manifest rendering. It failed at Terraform validation because the Windows-generated provider lock lacked the Linux package hash. Commit `dedcaee` added the signed Linux checksum. Terraform validation and all four offline mock plans then passed in the Linux Jenkins workspace.
+
+Build #2 at `dedcaee` passed the source and unit checks, console build, and infrastructure stage, including all four Terraform mock plans. It reached the PostgreSQL/Kafka race stage and failed to connect to Docker at `/var/run/docker.sock`. Jenkins skipped its image build and vulnerability scan stage.
+
+The controller had no host Docker socket. Automatic approval review rejected mounting that socket into a root Jenkins container because it would grant the pipeline broad host control. The PostgreSQL/Kafka race and Docker build stages require a separate approved Docker-capable agent for a full Jenkins pass. The independently built patched runtime and its scan are recorded above.
+
+### Initial host-only checks
 
 The Jenkins pipeline itself was not run: this host has no Jenkins controller or Jenkins environment, Java, Terraform, or Trivy, and it is Windows rather than the pipeline's trusted `ledgergrid-linux` agent. The integration stage was not run against the laptop's shared Docker engine; the runbook requires a disposable Linux agent for `scripts/ci-proof.sh`.
 
