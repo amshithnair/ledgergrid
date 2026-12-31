@@ -11,6 +11,7 @@ x-service: &service
     PGUSER: lg_runtime
     PGPASSWORD: ${APP_PASSWORD:?}
     BROKER: kafka:9092
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   depends_on:
     migrate: {condition: service_completed_successfully}
   healthcheck:

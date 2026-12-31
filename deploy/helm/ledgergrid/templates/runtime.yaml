@@ -54,6 +54,9 @@ spec:
             - {name: metrics, containerPort: 9090}
             {{- end }}
           env:
+            {{- with $cfg.otlpEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
             - {name: PGHOST, value: {{ $cfg.database.host | quote }}}
             - {name: PGDATABASE, value: {{ $cfg.database.name | quote }}}
             - {name: PGUSER, value: {{ $cfg.database.user | quote }}}

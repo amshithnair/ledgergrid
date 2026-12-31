@@ -71,7 +71,10 @@ func main() {
 	case "api":
 		a.Routes(r)
 		mux := http.NewServeMux()
-		mux.HandleFunc("GET /metrics", a.Metrics)
+		observer, err := kgo.NewClient(kgo.SeedBrokers(os.Getenv("BROKER")))
+		check(err)
+		defer observer.Close()
+		mux.HandleFunc("GET /metrics", a.MetricsWithLag(observer))
 		metrics = &http.Server{Addr: ":9090", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 		go serve(metrics)
 	case "publisher", "worker":

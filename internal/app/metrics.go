@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"github.com/gin-gonic/gin"
+	"github.com/twmb/franz-go/pkg/kadm"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"net/http"
 	"time"
 )
@@ -37,19 +39,39 @@ func (a App) Stats(c context.Context) (map[string]*float64, error) {
 	err := a.DB.QueryRow(c, "SELECT row_to_json(x) FROM ("+overview+") x").Scan(&values)
 	return values, err
 }
-func (a App) Metrics(w http.ResponseWriter, r *http.Request) {
-	c, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
-	values, err := a.Stats(c)
-	if err != nil {
-		http.Error(w, "database unavailable", 503)
-		return
-	}
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
-	for name, v := range values {
-		if v != nil {
-			fmt.Fprintf(w, "ledgergrid_%s %g\n", name, *v)
+func (a App) MetricsWithLag(k *kgo.Client) http.HandlerFunc {
+	admin := kadm.NewClient(k)
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		values, err := a.Stats(c)
+		if err != nil {
+			http.Error(w, "database unavailable", 503)
+			return
 		}
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4")
+		for name, v := range values {
+			if v != nil {
+				fmt.Fprintf(w, "ledgergrid_%s %g\n", name, *v)
+			}
+		}
+		groups, err := admin.Lag(c, "ledgergrid-v1")
+		group, found := groups["ledgergrid-v1"]
+		partitions := group.Lag["ledgergrid.commands.v1"]
+		valid := err == nil && found && group.Error() == nil && len(partitions) > 0
+		var lag int64
+		for _, p := range partitions {
+			if p.Err != nil || p.Lag < 0 {
+				valid = false
+				break
+			}
+			lag += p.Lag
+		}
+		if !valid {
+			fmt.Fprintln(w, "ledgergrid_kafka_lag_available 0")
+			return
+		}
+		fmt.Fprintf(w, "ledgergrid_kafka_lag_available 1\nledgergrid_kafka_lag_records %d\n", lag)
 	}
 }
 func (a App) Overview(g *gin.Context) {
