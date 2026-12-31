@@ -61,7 +61,7 @@ Go 1.26.12 passed go test and go vet with the nomsgpack build tag and go mod ver
 
 Terraform 1.14.7 initialized locally with the signed Google 7.10.0 provider and backend disabled. Validation passed. All four mock plans passed for foundation, VM, GKE and invalid mode. No cloud credentials, remote plan, apply, registry push, or paid infrastructure were used. The optional state module is outside the sandbox root.
 
-Helm lint and kubectl kustomize succeeded. The Argo CD manifests were rendered only. No GitOps controller or Jenkins agent was installed. The CI shell passed Bash syntax checking and its merged Compose configuration parsed. The initial Windows deployment failed with a /dev/stdin path error before creating the Secret. Passing JSON to kubectl over standard input fixed it.
+Helm lint and kubectl kustomize succeeded. The CI shell passed Bash syntax checking and its merged Compose configuration parsed. The initial Windows deployment failed with a /dev/stdin path error before creating the Secret. Passing JSON to kubectl over standard input fixed it.
 
 ## Jenkins pipeline follow-up (2026-12-31)
 
@@ -74,3 +74,9 @@ The safe local stages were checked independently:
 - Helm 3.14 lint passed (one chart, zero failures), and `kubectl kustomize deploy/argocd` rendered successfully.
 
 These are local stage checks, not a Jenkins build. The full pipeline, disposable PostgreSQL/Kafka proof, Terraform stage, secret scan, and patched multi-stage Docker build remain unverified.
+
+## Argo CD local verification (2026-12-31)
+
+The dedicated kind cluster had the Argo CD 3.6.7 application controller, repo server, ApplicationSet controller, and Redis all Ready (4/4 pods). The Argo CD CRDs were installed, but there were zero `Application` resources, so no sync was in progress or verified.
+
+The configured repository is private: the unauthenticated GitHub repository API returned HTTP 404. The local Git client can read it using host credentials, but no repository credential was configured in Argo CD, and none was copied into the cluster. I did not create an Application or attempt a sync that could not fetch its source. The Argo CD manifests rendered locally; the actual GitOps sync remains blocked until an operator provisions read-only repository access out of band and configures the app's required namespace dependencies.
