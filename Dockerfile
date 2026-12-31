@@ -8,6 +8,7 @@ FROM build AS compile
 COPY . .
 RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -p 2 -tags nomsgpack -buildvcs=false -trimpath -ldflags="-s -w" -o /lg ./cmd/ledgergrid
 FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=compile /lg /lg
 COPY migrations /migrations
 USER 65532:65532

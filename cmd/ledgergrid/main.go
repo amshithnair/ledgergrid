@@ -2,17 +2,20 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"github.com/amshithnair/ledgergrid/internal/app"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"github.com/twmb/franz-go/pkg/sasl/scram"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
 	"regexp"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -41,7 +44,18 @@ func main() {
 	if os.Getenv("PGHOST") == "" || os.Getenv("PGPASSWORD") == "" {
 		panic("missing DB configuration")
 	}
-	db, err := pgxpool.New(c, "sslmode=disable")
+	profile := os.Getenv("LEDGERGRID_PROFILE")
+	if profile != "" && profile != "aws" {
+		panic("unknown runtime profile")
+	}
+	dsn := "sslmode=disable"
+	if profile == "aws" {
+		if os.Getenv("PGSSLROOTCERT") == "" {
+			panic("missing RDS CA bundle")
+		}
+		dsn = "sslmode=verify-full"
+	}
+	db, err := pgxpool.New(c, dsn)
 	check(err)
 	defer db.Close()
 	if mode == "migrate" {
@@ -66,12 +80,22 @@ func main() {
 	r.Use(gin.Recovery())
 	var k *kgo.Client
 	var metrics *http.Server
+	brokerOpts := []kgo.Opt{kgo.SeedBrokers(strings.Split(os.Getenv("BROKER"), ",")...)}
+	if profile == "aws" {
+		user, password := os.Getenv("KAFKA_USERNAME"), os.Getenv("KAFKA_PASSWORD")
+		if user == "" || password == "" || os.Getenv("BROKER") == "" {
+			panic("missing MSK credentials or bootstrap hosts")
+		}
+		brokerOpts = append(brokerOpts, kgo.DialTLSConfig(&tls.Config{MinVersion: tls.VersionTLS12}), kgo.SASL(scram.Auth{User: user, Pass: password}.AsSha512Mechanism()))
+	} else {
+		brokerOpts = append(brokerOpts, kgo.AllowAutoTopicCreation())
+	}
 	stopped := make(chan struct{})
 	switch mode {
 	case "api":
 		a.Routes(r)
 		mux := http.NewServeMux()
-		observer, err := kgo.NewClient(kgo.SeedBrokers(os.Getenv("BROKER")))
+		observer, err := kgo.NewClient(brokerOpts...)
 		check(err)
 		defer observer.Close()
 		mux.HandleFunc("GET /metrics", a.MetricsWithLag(observer))
@@ -81,7 +105,7 @@ func main() {
 		if os.Getenv("BROKER") == "" {
 			panic("missing broker")
 		}
-		opts := []kgo.Opt{kgo.SeedBrokers(os.Getenv("BROKER")), kgo.AllowAutoTopicCreation(), kgo.RequiredAcks(kgo.AllISRAcks()), kgo.RecordDeliveryTimeout(12 * time.Second)}
+		opts := append(brokerOpts, kgo.RequiredAcks(kgo.AllISRAcks()), kgo.RecordDeliveryTimeout(12*time.Second))
 		if mode == "worker" {
 			opts = append(opts, kgo.ConsumerGroup("ledgergrid-v1"), kgo.ConsumeTopics("ledgergrid.commands.v1"), kgo.DisableAutoCommit(), kgo.BlockRebalanceOnPoll())
 		}

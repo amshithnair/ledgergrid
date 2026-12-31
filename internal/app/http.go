@@ -38,6 +38,15 @@ func decode(g *gin.Context, v any) bool {
 	return g.ContentType() == "application/json" && d.Decode(v) == nil && d.Decode(new(any)) == io.EOF
 }
 func (a App) Routes(r *gin.Engine) {
+	var auth gin.HandlerFunc
+	if os.Getenv("LEDGERGRID_PROFILE") == "aws" {
+		auth = cognitoAuth()
+	} else {
+		auth = labAuth()
+	}
+	a.routes(r, auth)
+}
+func labAuth() gin.HandlerFunc {
 	tokens := map[string]string{}
 	operators := map[string]string{}
 	if raw := os.Getenv("OPERATOR_ACCOUNTS"); raw != "" {
@@ -74,14 +83,7 @@ func (a App) Routes(r *gin.Engine) {
 		}
 		tokens[token] = role
 	}
-	v := r.Group("/api/v1", traceRequest, func(g *gin.Context) {
-		id := uuid.NewString()
-		g.Set("id", id)
-		g.Header("X-Request-ID", id)
-		if len(g.Request.Header.Values("Authorization")) != 1 {
-			fail(g, 401, "AUTH_REQUIRED")
-			return
-		}
+	return func(g *gin.Context) {
 		for token, role := range tokens {
 			if subtle.ConstantTimeCompare([]byte(g.GetHeader("Authorization")), []byte("Bearer "+token)) == 1 {
 				g.Set("role", role)
@@ -90,6 +92,19 @@ func (a App) Routes(r *gin.Engine) {
 			}
 		}
 		fail(g, 401, "AUTH_REQUIRED")
+	}
+}
+func (a App) routes(r *gin.Engine, auth gin.HandlerFunc) {
+	v := r.Group("/api/v1", traceRequest, func(g *gin.Context) {
+		id := uuid.NewString()
+		g.Set("id", id)
+		g.Header("X-Request-ID", id)
+		g.Header("Cache-Control", "no-store")
+		if len(g.Request.Header.Values("Authorization")) != 1 {
+			fail(g, 401, "AUTH_REQUIRED")
+			return
+		}
+		auth(g)
 	})
 	role := func(name string) gin.HandlerFunc {
 		return func(g *gin.Context) {
