@@ -4,6 +4,8 @@
 !cmd/
 !cmd/ledgergrid/
 !cmd/ledgergrid/*.go
+!cmd/workflow/
+!cmd/workflow/*.go
 !internal/
 !internal/**/*.go
 !migrations/
