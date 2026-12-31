@@ -4,5 +4,6 @@ services:
     volumes: ["./test/load.js:/load.js:ro"]
     environment:
       WRITER_TOKEN: ${WRITER_TOKEN}
+      PROFILE: ${PROFILE:-intake}
       SEED: ${SEED:?supply a fresh load seed}
     command: run --quiet /load.js

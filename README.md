@@ -198,6 +198,10 @@ docker compose -f compose.yaml -f compose.load.yaml run --rm load
 
 The profile holds 10 iterations per second for 15 seconds, then ramps to 20 over 10 seconds. Latency uses the database acceptance and update timestamps at millisecond precision. Reusing a seed measures duplicate receipts.
 
+For the synthetic INR pilot, choose another fresh seed and set `$env:PROFILE='repayments'` in PowerShell or `export PROFILE=repayments` on Ubuntu before running the same command. Set the profile back to `intake` for the acquisition ramp.
+
+The repayment profile starts one synthetic loan per second for two minutes. Each loan goes through acquisition, approval, ₹100 funding and two repayments of ₹35 and ₹65. The test waits for each command to apply and checks the final loan has closed with zero outstanding and six balanced journal legs. A complete run has 120 iterations and 600 applied commands. The completion trend measures individual commands across all five steps.
+
 ## Troubleshooting and shutdown
 
 | Symptom | Next check |
