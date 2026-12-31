@@ -51,7 +51,6 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
             {{- if eq $role "api" }}
-            - {name: REQUIRE_NAMED_OPERATORS, value: {{ $cfg.requireNamedOperators | default false | quote }}}
             - {name: metrics, containerPort: 9090}
             {{- end }}
           env:
@@ -64,6 +63,7 @@ spec:
             - {name: BROKER, value: {{ $cfg.broker | quote }}}
             {{- $keys := list "PGPASSWORD" }}
             {{- if eq $role "api" }}
+            - {name: REQUIRE_NAMED_OPERATORS, value: {{ $cfg.requireNamedOperators | default false | quote }}}
             - name: OPERATOR_ACCOUNTS
               valueFrom:
                 secretKeyRef:
