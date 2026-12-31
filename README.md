@@ -221,7 +221,7 @@ The [local deployment guide](docs/runbooks/platform.md) covers the dedicated kin
 | --- | --- | --- |
 | Release and rollback | [Helm chart](deploy/helm/ledgergrid) and [kind script](scripts/kind.ps1) | [Four local release revisions](docs/experiments/phase6.md) |
 | Recovery | [Disposable restore](scripts/restore-proof.mjs) and [PITR design](docs/runbooks/recovery.md) | Matched 12 table fingerprints and verified the snapshot boundary |
-| Delivery pipeline | [Jenkinsfile](Jenkinsfile) and [manual Argo CD sync](deploy/argocd) | Safe local stage checks passed; Jenkins unavailable and Argo CD sync blocked by missing private-repository credentials; [evidence](docs/experiments/phase6.md) |
+| Delivery pipeline | [Jenkinsfile](Jenkinsfile) and [manual Argo CD sync](deploy/argocd) | Argo CD synced locally and the managed API passed its smoke test. [Evidence](docs/experiments/phase6.md) |
 | Cloud sandbox | [Terraform modules and cost assumptions](deploy/terraform/gcp/README.md) | Validated locally with mock plans, no resources provisioned |
 
 ## Project documentation

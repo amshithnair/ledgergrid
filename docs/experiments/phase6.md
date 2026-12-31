@@ -38,6 +38,8 @@ The initial multi-stage builds used Go 1.26.5. Trivy 0.69.3 flagged HIGH or CRIT
 - Trivy image scan, vulnerability scanner only, HIGH and CRITICAL filter, one Go binary, zero matching findings. This does not establish that every dependency or service is secure.
 - The patched multi-stage path and full Jenkins execution remain unverified. The earlier core race report predates the new toolchain.
 
+The follow-up built the complete patched multi-stage image with Go 1.26.12. Trivy returned zero High or Critical findings for its Go binary. The live API smoke test with `--reconciliation-reference` confirmed that funding and repayment can share a business reference without producing a false `TYPE` exception. The funding manifest matched once and the unlisted repayment appeared as `UNEXPECTED`.
+
 ## Restore
 
 The [restore exercise](../../scripts/restore-proof.mjs) returned the following values.
@@ -76,6 +78,14 @@ The safe local stages were checked independently:
 These are local stage checks, not a Jenkins build. The full pipeline, disposable PostgreSQL/Kafka proof, Terraform stage, secret scan, and patched multi-stage Docker build remain unverified.
 
 ## Argo CD local verification (2026-12-31)
+
+The follow-up verified a live sync from commit `6cffa11` in the dedicated kind cluster. The repo-server fetched a local Git bundle through its loopback Git mirror. The test used the existing local runtime Secret and the Compose PostgreSQL and Kafka endpoints.
+
+The first sync skipped the two EndpointSlices because Argo CD Core 3.6.7 excludes that resource by default. Pods returned HTTP 503 on readiness. After allowing EndpointSlice in the AppProject and removing its controller exclusion, a manual resync succeeded. Argo CD reported `Synced` and `Healthy`, the API, publisher, and worker each reported 1/1 Ready, and both `db-lab` and `kafka-lab` EndpointSlices pointed to the running lab dependencies. [Controller configuration procedure](../runbooks/platform.md#argo-cd)
+
+A smoke test through the Argo CD-managed API closed loan `7af4ec50-48ce-b4ee-7927-27c36b345595` with six balanced legs, three clean matches, four seeded discrepancies, and audit verification through record 901. The Compose and Helm application tiers were also running during this test.
+
+### Initial attempt
 
 The dedicated kind cluster had the Argo CD 3.6.7 application controller, repo server, ApplicationSet controller, and Redis all Ready (4/4 pods). The Argo CD CRDs were installed, but there were zero `Application` resources, so no sync was in progress or verified.
 
