@@ -83,12 +83,12 @@ Journal is double-entry simplified simulation. CashClearing is a synthetic accou
 | reconciliation_exceptions | exception_id PK, run_id FK, external_ref, category, expected/observed minor amounts, currency, status, resolution_reason |
 | audit_events | audit_seq BIGINT, actor, event_id, action, timestamp, canonical_body, prev_hash, hash, chain_id; unique chain_id + sequence |
 | audit_heads | chain_id PK, last_seq, last_hash; lock row to serialize each chain |
-| replay_requests | id UUID PK, event_id, reason, nullable request_id, created_at; the replay and its audit append share one transaction |
+| replay_requests | id UUID PK, event_id, reason, nullable request_id and actor, created_at; the replay and its audit append share one transaction |
 
 Use UTC timestamptz, foreign keys, indexes on status/due dates, loan ID, business ref and batch. Audit chain hash SHA-256(prev_hash + deterministic length-delimited canonical event), fixed canonical serialization version. Explicit genesis; verify complete sequence. Separate least-privileged runtime and migration roles; revoke UPDATE/DELETE on journal and audit from ordinary app roles. Document privileged admin limitations.
 
 ## 5. API contracts
-Prefix /api/v1; application/json; structured errors {code,message,request_id}; cursor pagination capped at 100 records per response. Successful responses have typed schemas in [OpenAPI](../api/openapi.yaml), and `node scripts/check-openapi.mjs` checks references and response coverage. Authentication: scoped local bearer tokens; reads require an authenticated token, event submission requires WRITER, and replay/reconciliation mutations require OPERATOR. Tokens identify a role, not a human. Replay reason and request ID are persisted and included in the hash-chained audit detail. Do not treat the role label as individual attribution. No financial data from real institutions.
+Prefix /api/v1; application/json; structured errors {code,message,request_id}; cursor pagination capped at 100 records per response. Successful responses have typed schemas in [OpenAPI](../api/openapi.yaml), and `node scripts/check-openapi.mjs` checks references and response coverage. Authentication: scoped local bearer tokens; reads require an authenticated token, event submission requires WRITER, and replay/reconciliation mutations require OPERATOR. Named operator tokens identify configured accounts. Replay reason and request ID are persisted and included in the hash-chained audit detail. The fallback token is shared and cannot identify an individual. No financial data from real institutions.
 
 | Method | Route | Behavior |
 |---|---|---|

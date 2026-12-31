@@ -13,7 +13,7 @@ Expect 503 on writes. Stop submitting load. Inspect database logs, disk and read
 ## DLQ
 Inspect event reason, expected version and predecessors. After applying the missing predecessor use an operator token and give a reason. Verify generation, terminal state, one business operation and audit. Never replay permanent rejections or delete deduplication records.
 
-Every API response includes `X-Request-ID`. The replay transaction stores that UUID in `replay_requests.request_id` and appends it with the operator reason to the audit detail. Use the response header to correlate a replay attempt with its durable request and audit record. The audit actor is the `operator` role: the local bearer token model does not identify an individual human.
+Set OPERATOR_ACCOUNTS on the API from a secret containing a JSON object mapping unique synthetic account names to distinct bearer credentials of at least 32 characters. Named accounts replace OPERATOR_TOKEN when configured. Without this setting the legacy token is attributed to operator:shared-lab. Apply migrations 004 and 005 first. Match X-Request-ID to replay_requests.request_id and compare replay_requests.actor with the audit actor. Earlier rows may have null attribution. Account names identify credentials and must never contain personal data.
 
 ## Malformed Kafka records
 
