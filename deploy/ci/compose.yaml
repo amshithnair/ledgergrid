@@ -1,0 +1,11 @@
+services:
+  kafka:
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/kafka/data:uid=1000,gid=1000,mode=0770
+  proof:
+    volumes: !override
+      - .:/src:ro
+    environment:
+      GOCACHE: /tmp/go-build
+    image: ledgergrid-proof:${COMPOSE_PROJECT_NAME}

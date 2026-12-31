@@ -1,0 +1,70 @@
+pipeline {
+  agent { label 'ledgergrid-linux' }
+  options {
+    disableConcurrentBuilds()
+    timeout(time: 45, unit: 'MINUTES')
+    timestamps()
+  }
+  environment {
+    CHECKPOINT_DISABLE = '1'
+    TF_IN_AUTOMATION = 'true'
+  }
+  stages {
+    stage('Source and unit tests') {
+      steps {
+        sh '''
+          set -eu
+          test ! -e .env
+          mkdir -p .local/reports
+          go mod verify
+          go vet -tags nomsgpack ./...
+          go test -tags nomsgpack ./...
+          trivy fs --scanners secret --exit-code 1 --skip-dirs .local .
+        '''
+      }
+    }
+    stage('Console') {
+      steps {
+        dir('web') {
+          sh 'npm ci && npm run build'
+        }
+      }
+    }
+    stage('Infrastructure') {
+      steps {
+        sh '''
+          set -eu
+          helm lint deploy/helm/ledgergrid
+          helm template lg deploy/helm/ledgergrid > .local/reports/helm.yaml
+          kubectl kustomize deploy/argocd > .local/reports/gitops.yaml
+          cd deploy/terraform/gcp
+          terraform fmt -recursive -check
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test -no-color
+        '''
+      }
+    }
+    stage('PostgreSQL and Kafka race suite') {
+      steps {
+        sh 'sh scripts/ci-proof.sh'
+      }
+    }
+    stage('Build and scan immutable candidate') {
+      steps {
+        sh '''
+          set -eu
+          tag="ledgergrid-local:$(git rev-parse HEAD)"
+          docker build --pull --tag "$tag" .
+          docker image inspect --format '{{.Id}}' "$tag" > .local/reports/image-id.txt
+          trivy image --image-src docker --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --format json --output .local/reports/trivy.json "$tag"
+        '''
+      }
+    }
+  }
+  post {
+    always {
+      archiveArtifacts artifacts: '.local/reports/*', allowEmptyArchive: true, fingerprint: true
+    }
+  }
+}
