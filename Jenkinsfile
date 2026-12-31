@@ -40,6 +40,10 @@ pipeline {
         sh '''
           set -eu
           helm lint deploy/helm/ledgergrid
+          helm lint deploy/helm/ledgergrid -f deploy/aws/example.yaml
+          helm template lg deploy/helm/ledgergrid -f deploy/aws/example.yaml > .local/reports/aws.yaml
+          grep -q 'name: LEDGERGRID_PROFILE, value: aws' .local/reports/aws.yaml
+          if grep -q 'OPERATOR_TOKEN' .local/reports/aws.yaml; then exit 1; fi
           helm template lg deploy/helm/ledgergrid > .local/reports/helm.yaml
           awk '/^          [a-zA-Z]+:/ {section=$1}
                /name: REQUIRE_NAMED_OPERATORS/ {if(section!="env:") exit 1; found++}
