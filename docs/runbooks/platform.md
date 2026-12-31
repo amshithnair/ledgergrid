@@ -62,6 +62,16 @@ The [pipeline](../../Jenkinsfile) requires a trusted, disposable Linux agent lab
 
 Run sh scripts/ci-proof.sh only in that disposable agent context. It generates ephemeral credentials, uses an isolated Compose project and tears down only its own containers and network. Do not run Jenkins against the laptop's live Docker socket.
 
+### Local WSL agent
+
+The [launcher](../../scripts/ci/isolated-jenkins.sh) targets a dedicated Ubuntu 24.04 WSL2 distribution named `LedgergridCI`. Use systemd, disable Windows drive automount, interop and Docker Desktop integration for this distribution, and keep a WSL session open during builds. The controller and worker share this distribution. Docker group members have effective root access inside it. Run trusted local code only.
+
+Install Git, curl, CA certificates, OpenJDK 21 headless, libharfbuzz0b, fontconfig, fonts-dejavu-core, build-essential and docker.io. Create separate users `lgcontroller` and `lgagent` with home directories. Add only the agent to the Docker group. Give each user its own directory at `/srv/lg-controller` or `/srv/lg-agent`. Install the Pipeline and Timestamper plugins with dependencies under the controller's `plugins` directory and create `init.groovy.d`.
+
+Stage verified tools in `/opt/lg-tools` with Jenkins 2.596 as `jenkins.war`, Go under `go`, Node under `node-v22.23.2-linux-x64`, Helm, kubectl, Terraform and Trivy in `bin`, and docker-compose and docker-buildx in `cli-plugins`. On the host, run `git bundle create .local/ledgergrid.bundle main`. Transfer only that bundle to `/opt/lg-tools/ledgergrid.bundle` and the launcher to the distribution, using LF line endings for the launcher.
+
+Run the launcher as root inside the distribution with both Jenkins units stopped. It fast-forwards the workspace, starts an authenticated controller on loopback port 18087 and connects one WebSocket agent. Each controller startup queues a build. Check the revision in the build log and the reports under `.local/reports`. After any interrupted build, review its status and Docker project before retrying. Stop the transient units with `systemctl stop ledgergrid-jenkins-agent ledgergrid-jenkins` only when the queue is idle.
+
 ## Argo CD
 
 The [Argo CD resources](../../deploy/argocd) use manual sync and restrict workloads to ledgergrid-gitops. Render with kubectl kustomize deploy/argocd. Install the controller separately. Give it read-only repository access, and provision the namespace and runtime Secret. Supply reachable, already migrated db and kafka services in that namespace and check the broker's advertised listener. Do not use two controllers for the same resources.
