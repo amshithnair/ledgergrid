@@ -22,6 +22,7 @@ pipeline {
           go mod verify
           go vet -tags nomsgpack ./...
           go test -tags nomsgpack ./...
+          node scripts/check-openapi.mjs
           go test -fuzz=FuzzRepayment -fuzztime=10s ./internal/domain
           trivy fs --scanners secret --exit-code 1 --skip-dirs .local .
         '''

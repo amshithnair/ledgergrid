@@ -2,7 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "LEDGERGRID",
-    "version": "0.1.0"
+    "version": "0.1.0",
+    "description": "Synthetic local lab API. Bearer tokens are local role credentials, not production identity. Keep endpoints private; a production deployment requires authenticated identity, TLS, network policy and sensitive-operation rate limiting at a trusted gateway. JSON request bodies are limited to 1 MiB."
   },
   "paths": {
     "/api/v1/events": {
@@ -14,7 +15,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Exclusive cursor; continue with the last item key. List responses are capped at 100 and expose no separate next-cursor field."
           },
           {
             "name": "status",
@@ -45,19 +47,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/EventsPage"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       },
       "post": {
         "summary": "Writer Event",
@@ -67,8 +66,12 @@
             "in": "header",
             "required": true,
             "schema": {
-              "type": "string"
-            }
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[a-zA-Z0-9_.:-]+$"
+            },
+            "description": "Stable caller key for retrying an identical event submission."
           }
         ],
         "security": [
@@ -88,19 +91,25 @@
         },
         "responses": {
           "202": {
-            "description": "Committed receipt"
+            "$ref": "#/components/responses/EventReceipt"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "WRITER role required. All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/events/{event_id}": {
@@ -124,19 +133,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/EventRecord"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/loans": {
@@ -148,7 +157,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Exclusive cursor; continue with the last item key. List responses are capped at 100 and expose no separate next-cursor field."
           },
           {
             "name": "status",
@@ -165,19 +175,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/LoansPage"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/loans/{loan_id}": {
@@ -201,19 +208,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/LoanRecord"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/loans/{loan_id}/journal": {
@@ -234,7 +241,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Exclusive cursor; continue with the last item key. List responses are capped at 100 and expose no separate next-cursor field."
           }
         ],
         "security": [
@@ -244,19 +252,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/JournalPage"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/reconciliation/runs": {
@@ -268,7 +273,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Exclusive cursor; continue with the last item key. List responses are capped at 100 and expose no separate next-cursor field."
           }
         ],
         "security": [
@@ -278,19 +284,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/ReconciliationRunsPage"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       },
       "post": {
         "summary": "Operator Run",
@@ -312,19 +315,28 @@
         },
         "responses": {
           "202": {
-            "description": "Committed receipt"
+            "$ref": "#/components/responses/RunReceipt"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "OPERATOR role required. All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/reconciliation/runs/{run_id}": {
@@ -348,19 +360,19 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/ReconciliationRun"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/audit": {
@@ -372,7 +384,8 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "Exclusive cursor; continue with the last item key. List responses are capped at 100 and expose no separate next-cursor field."
           },
           {
             "name": "loan_id",
@@ -396,19 +409,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/AuditPage"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/audit/verify": {
@@ -422,19 +432,16 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "$ref": "#/components/responses/AuditVerification"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/health/live": {
@@ -444,17 +451,7 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Successful query"
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "description": "Process is live."
           }
         }
       }
@@ -466,17 +463,10 @@
         "security": [],
         "responses": {
           "200": {
-            "description": "Successful query"
+            "description": "Dependencies are ready."
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "503": {
+            "$ref": "#/components/responses/Unready"
           }
         }
       }
@@ -512,19 +502,25 @@
         },
         "responses": {
           "202": {
-            "description": "Committed receipt"
+            "$ref": "#/components/responses/ReplayReceipt"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "OPERATOR role required. All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/reconciliation/batches": {
@@ -548,19 +544,25 @@
         },
         "responses": {
           "202": {
-            "description": "Committed receipt"
+            "$ref": "#/components/responses/BatchReceipt"
           },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "OPERATOR role required. All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     },
     "/api/v1/overview": {
@@ -573,14 +575,688 @@
         ],
         "responses": {
           "200": {
-            "description": "Aggregated lab statistics"
+            "$ref": "#/components/responses/Overview"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceError"
           }
-        }
+        },
+        "description": "All responses include X-Request-ID; use the event or run resource to retrieve the durable outcome."
       }
     }
   },
   "components": {
+    "responses": {
+      "EventsPage": {
+        "description": "Up to 100 events after cursor. Continue with the event_id of the last returned item when 100 items are returned.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/EventRecord"
+              }
+            }
+          }
+        }
+      },
+      "EventRecord": {
+        "description": "Event receipt and current durable processing state.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EventRecord"
+            }
+          }
+        }
+      },
+      "EventReceipt": {
+        "description": "Durably accepted command; acceptance is not a successful posting.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EventReceipt"
+            }
+          }
+        }
+      },
+      "LoansPage": {
+        "description": "Up to 100 loans after cursor. Continue with the loan_id of the last returned item when 100 items are returned.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/LoanRecord"
+              }
+            }
+          }
+        }
+      },
+      "LoanRecord": {
+        "description": "Current loan state.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/LoanRecord"
+            }
+          }
+        }
+      },
+      "JournalPage": {
+        "description": "Up to 100 journal legs after the event_id cursor.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/JournalEntry"
+              }
+            }
+          }
+        }
+      },
+      "ReconciliationRunsPage": {
+        "description": "Up to 100 runs after cursor. Continue with the run_id of the last returned item when 100 items are returned.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/ReconciliationRun"
+              }
+            }
+          }
+        }
+      },
+      "ReconciliationRun": {
+        "description": "Immutable reconciliation result.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ReconciliationRun"
+            }
+          }
+        }
+      },
+      "RunReceipt": {
+        "description": "Durably created reconciliation run.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/RunReceipt"
+            }
+          }
+        }
+      },
+      "AuditPage": {
+        "description": "Up to 100 audit records after the sequence cursor.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "$ref": "#/components/schemas/AuditEvent"
+              }
+            }
+          }
+        }
+      },
+      "AuditVerification": {
+        "description": "Audit hash-chain verification result.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/AuditVerification"
+            }
+          }
+        }
+      },
+      "ReplayReceipt": {
+        "description": "Durably accepted eligible replay; the worker outcome must be read separately.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/EventReceipt"
+            }
+          }
+        }
+      },
+      "BatchReceipt": {
+        "description": "Durably imported expected manifest.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/BatchReceipt"
+            }
+          }
+        }
+      },
+      "Overview": {
+        "description": "Point-in-time aggregate over the local lab.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Overview"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing or invalid local bearer token.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Bearer token lacks the required local role.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Requested record does not exist.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Idempotency, business-key, or state conflict.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidRequest": {
+        "description": "Invalid JSON, body size, or request fields.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ServiceError": {
+        "description": "Database or service unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unready": {
+        "description": "Database or broker is not ready."
+      }
+    },
     "schemas": {
+      "EventReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "const": "ACCEPTED"
+          }
+        },
+        "required": [
+          "event_id",
+          "status"
+        ]
+      },
+      "BatchReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "batch_id"
+        ]
+      },
+      "RunReceipt": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "run_id"
+        ]
+      },
+      "EventRecord": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string"
+          },
+          "event_type": {
+            "type": "string"
+          },
+          "loan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACCEPTED",
+              "RETRY",
+              "DLQ",
+              "APPLIED",
+              "DUPLICATE",
+              "REJECTED"
+            ]
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "accepted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Event"
+          }
+        },
+        "required": [
+          "event_id",
+          "source",
+          "event_type",
+          "loan_id",
+          "business_ref",
+          "status",
+          "attempts",
+          "generation",
+          "reason",
+          "accepted_at",
+          "updated_at",
+          "payload"
+        ]
+      },
+      "LoanRecord": {
+        "type": "object",
+        "properties": {
+          "loan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "enum": [
+              "INR",
+              "USD"
+            ]
+          },
+          "principal_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "outstanding_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "enum": [
+              "ACQUIRED",
+              "APPROVED",
+              "FUNDED",
+              "CLOSED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "loan_id",
+          "currency",
+          "principal_minor",
+          "outstanding_minor",
+          "status",
+          "version",
+          "updated_at"
+        ]
+      },
+      "JournalEntry": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "loan_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_type": {
+            "enum": [
+              "LOAN_FUNDED",
+              "REPAYMENT_POSTED"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "business_ref": {
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "INR",
+              "USD"
+            ]
+          },
+          "amount_minor": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "side": {
+            "enum": [
+              "DEBIT",
+              "CREDIT"
+            ]
+          },
+          "account": {
+            "enum": [
+              "LoanReceivable",
+              "CashClearing"
+            ]
+          },
+          "balanced": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_id",
+          "loan_id",
+          "event_type",
+          "source",
+          "business_ref",
+          "currency",
+          "amount_minor",
+          "created_at",
+          "side",
+          "account",
+          "balanced"
+        ]
+      },
+      "ReconciliationException": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "expected": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "observed": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": true
+          },
+          "category": {
+            "enum": [
+              "PENDING",
+              "MISSING",
+              "UNEXPECTED",
+              "TYPE",
+              "LOAN",
+              "CURRENCY",
+              "AMOUNT",
+              "DUPLICATE",
+              "CONFLICT"
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "expected",
+          "observed",
+          "category"
+        ]
+      },
+      "ReconciliationRun": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "snapshot": {
+            "type": "string"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "exceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReconciliationException"
+            }
+          }
+        },
+        "required": [
+          "run_id",
+          "batch_id",
+          "as_of",
+          "snapshot",
+          "matched",
+          "exceptions"
+        ]
+      },
+      "AuditEvent": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "body": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "prev": {
+            "type": "string"
+          },
+          "digest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "body",
+          "prev",
+          "digest"
+        ]
+      },
+      "AuditVerification": {
+        "type": "object",
+        "properties": {
+          "valid": {
+            "type": "boolean"
+          },
+          "last_verified": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "valid",
+          "last_verified"
+        ]
+      },
+      "Overview": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "due": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "on_time": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "dead_letters": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "retrying": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "pending": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "oldest_pending_seconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "p95_seconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "outbox_pending": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "oldest_due_seconds": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "quarantined_total": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "retries_total": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "discrepancies": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accepted",
+          "due",
+          "on_time",
+          "dead_letters",
+          "retrying",
+          "pending",
+          "oldest_pending_seconds",
+          "p95_seconds",
+          "outbox_pending",
+          "oldest_due_seconds",
+          "quarantined_total",
+          "retries_total",
+          "discrepancies"
+        ]
+      },
       "Event": {
         "type": "object",
         "additionalProperties": false,
@@ -736,7 +1412,17 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "AUTH_REQUIRED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "CONFLICT",
+              "INVALID_EVENT",
+              "INVALID_REPLAY",
+              "INVALID_BATCH",
+              "UNAVAILABLE"
+            ]
           },
           "message": {
             "type": "string"

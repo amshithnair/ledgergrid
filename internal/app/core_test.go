@@ -170,9 +170,9 @@ func TestProof(t *testing.T) {
 		t.Setenv(role+"_TOKEN", uuid.NewString())
 	}
 	a.Routes(r)
-	verify := func(want bool) {
+	verify := func(role string, want bool) {
 		req := httptest.NewRequest("GET", "/api/v1/audit/verify", nil)
-		req.Header.Set("Authorization", "Bearer "+os.Getenv("VIEWER_TOKEN"))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv(role+"_TOKEN"))
 		res := httptest.NewRecorder()
 		r.ServeHTTP(res, req)
 		var result struct{ Valid bool }
@@ -181,16 +181,82 @@ func TestProof(t *testing.T) {
 			t.Fatal(res.Body.String())
 		}
 	}
-	verify(true)
+	for _, role := range []string{"VIEWER", "WRITER", "OPERATOR"} {
+		verify(role, true)
+	}
+	unauthenticated := httptest.NewRequest("POST", "/api/v1/events", strings.NewReader("{}"))
+	unauthenticated.Header.Set("Content-Type", "application/json")
+	unauthenticatedResponse := httptest.NewRecorder()
+	r.ServeHTTP(unauthenticatedResponse, unauthenticated)
+	if unauthenticatedResponse.Code != 401 {
+		t.Fatalf("unauthenticated event submission: %d %s", unauthenticatedResponse.Code, unauthenticatedResponse.Body.String())
+	}
+	for _, role := range []string{"VIEWER", "OPERATOR"} {
+		req := httptest.NewRequest("POST", "/api/v1/events", strings.NewReader("{}"))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv(role+"_TOKEN"))
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		r.ServeHTTP(res, req)
+		if res.Code != 403 {
+			t.Fatalf("%s event submission: %d %s", role, res.Code, res.Body.String())
+		}
+	}
+	replayable := makeMsg("REPAYMENT_POSTED", "replay", 1)
+	_, err = db.Exec(c, "UPDATE commands SET status='DLQ',reason='PREDECESSOR' WHERE event_id=$1", replayable.Event.ID)
+	must(err)
+	for _, role := range []string{"VIEWER", "WRITER"} {
+		req := httptest.NewRequest("POST", "/api/v1/events/"+replayable.Event.ID.String()+"/replay", strings.NewReader(`{"reason":"repaired"}`))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv(role+"_TOKEN"))
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		r.ServeHTTP(res, req)
+		if res.Code != 403 {
+			t.Fatalf("%s replay: %d %s", role, res.Code, res.Body.String())
+		}
+	}
+	req := httptest.NewRequest("POST", "/api/v1/events/"+replayable.Event.ID.String()+"/replay", strings.NewReader(`{"reason":"predecessor repaired"}`))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("OPERATOR_TOKEN"))
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+	r.ServeHTTP(res, req)
+	requestID, err := uuid.Parse(res.Header().Get("X-Request-ID"))
+	must(err)
+	if res.Code != 202 {
+		t.Fatalf("operator replay: %d %s", res.Code, res.Body.String())
+	}
+	var persistedRequestID uuid.UUID
+	must(db.QueryRow(c, "SELECT request_id FROM replay_requests WHERE event_id=$1", replayable.Event.ID).Scan(&persistedRequestID))
+	if persistedRequestID != requestID {
+		t.Fatalf("replay request id %s, response request id %s", persistedRequestID, requestID)
+	}
+	var replayDetail string
+	must(db.QueryRow(c, "SELECT body->>'detail' FROM audit_events WHERE body->>'action'='REPLAY' AND body->>'event_id'=$1", replayable.Event.ID.String()).Scan(&replayDetail))
+	if !strings.Contains(replayDetail, "predecessor repaired") || !strings.Contains(replayDetail, requestID.String()) {
+		t.Fatalf("replay audit detail missing reason or request id: %s", replayDetail)
+	}
+	req = httptest.NewRequest("POST", "/api/v1/events/"+replayable.Event.ID.String()+"/replay", strings.NewReader(`{"reason":"duplicate attempt"}`))
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("OPERATOR_TOKEN"))
+	req.Header.Set("Content-Type", "application/json")
+	res = httptest.NewRecorder()
+	r.ServeHTTP(res, req)
+	if res.Code != 409 {
+		t.Fatalf("duplicate replay: %d %s", res.Code, res.Body.String())
+	}
+	var replayCount int
+	must(db.QueryRow(c, "SELECT count(*) FROM replay_requests WHERE event_id=$1", replayable.Event.ID).Scan(&replayCount))
+	if replayCount != 1 {
+		t.Fatalf("replay request count %d", replayCount)
+	}
+	verify("VIEWER", true)
 	var seq int64
 	var original []byte
 	must(db.QueryRow(c, "SELECT seq,body FROM audit_events ORDER BY seq DESC LIMIT 1").Scan(&seq, &original))
 	defer func() {
 		_, err := db.Exec(c, "UPDATE audit_events SET body=$1 WHERE seq=$2", original, seq)
 		must(err)
-		verify(true)
+		verify("VIEWER", true)
 	}()
 	_, err = db.Exec(c, "UPDATE audit_events SET body='{}' WHERE seq=$1", seq)
 	must(err)
-	verify(false)
+	verify("VIEWER", false)
 }

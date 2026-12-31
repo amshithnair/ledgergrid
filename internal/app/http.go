@@ -92,13 +92,14 @@ func (a App) Routes(r *gin.Engine) {
 			if tag.RowsAffected() != 1 {
 				return conflict
 			}
-			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason) VALUES($1,$2)", id, b.Reason); err != nil {
+			requestID := uuid.MustParse(g.GetString("id"))
+			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason,request_id) VALUES($1,$2,$3)", id, b.Reason, requestID); err != nil {
 				return err
 			}
 			if _, err = t.Exec(c, "INSERT INTO outbox(event_id) VALUES($1)", id); err != nil {
 				return err
 			}
-			_, err = t.Exec(c, "SELECT append_audit('operator','REPLAY',$1,$2)", id, b.Reason)
+			_, err = t.Exec(c, "SELECT append_audit('operator','REPLAY',$1,$2)", id, b.Reason+"; request_id="+requestID.String())
 			return err
 		})
 		result(g, err, gin.H{"event_id": id, "status": "ACCEPTED"})
