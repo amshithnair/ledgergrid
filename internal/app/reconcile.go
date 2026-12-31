@@ -90,7 +90,11 @@ WHEN j.event_type<>e.event_type THEN 'TYPE'
 WHEN j.loan_id<>e.loan_id THEN 'LOAN'
 WHEN j.currency<>e.currency THEN 'CURRENCY'
 WHEN j.amount_minor<>e.amount_minor THEN 'AMOUNT' END category
-FROM expected e FULL JOIN actual j ON e.external_ref=j.business_ref
+FROM expected e FULL JOIN actual j ON e.external_ref=j.business_ref AND (
+ e.event_type=j.event_type OR NOT EXISTS (
+  SELECT FROM actual exact WHERE exact.business_ref=e.external_ref AND exact.event_type=e.event_type
+ )
+)
 UNION ALL SELECT business_ref,NULL,to_jsonb(c.event_id),CASE WHEN status='DUPLICATE' THEN 'DUPLICATE' ELSE 'CONFLICT' END FROM commands c JOIN b USING(source) WHERE status='DUPLICATE' OR reason='REFERENCE_CONFLICT')
 INSERT INTO reconciliation_runs(run_id,batch_id,matched,exceptions)
 SELECT $2,batch_id,(SELECT count(*) FROM diff WHERE category IS NULL),coalesce((SELECT jsonb_agg(diff ORDER BY ref,category) FROM diff WHERE category IS NOT NULL),'[]') FROM b ON CONFLICT DO NOTHING`, b.ID, id)

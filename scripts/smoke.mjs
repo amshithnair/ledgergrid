@@ -61,6 +61,19 @@ assert(legs.every(x=>x.balanced))
 const audit=await api('audit/verify')
 assert(audit.valid)
 console.log({status:loan.status,legs:legs.length,audit})
+if(process.argv.includes('--reconciliation-reference')){
+ const other=id('shared-reference-loan'), scope='lab-'+other
+ for(const [n,e] of events.slice(0,4).entries()){
+  await send({...e,loan_id:other,source:scope,event_id:id('shared-reference-'+n),business_ref:n===3?'fund':e.business_ref})
+ }
+ const batch_id=id('shared-reference-batch')
+ await api('reconciliation/batches',{batch_id,source:scope,records:[{...expected[0],loan_id:other}]},202,'OPERATOR')
+ const {run_id}=await api('reconciliation/runs',{batch_id},202,'OPERATOR')
+ const run=await api('reconciliation/runs/'+run_id)
+ assert.equal(run.matched,1)
+ assert.deepEqual(run.exceptions.map(x=>x.category),['UNEXPECTED'])
+ console.log('Shared reference across event types reconciled correctly')
+}
 if(process.argv.includes('--recovery')){
  const second=id('recovery')
  const early={...event(8,'LOAN_FUNDED','early',100),loan_id:second}
