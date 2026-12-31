@@ -13,6 +13,17 @@ Expect 503 on writes. Stop submitting load. Inspect database logs, disk and read
 ## DLQ
 Inspect event reason, expected version and predecessors. After applying the missing predecessor use an operator token and give a reason. Verify generation, terminal state, one business operation and audit. Never replay permanent rejections or delete deduplication records.
 
+## Malformed Kafka records
+
+Apply migration 003 before upgrading workers and metrics endpoints. Check the latest entries with
+
+```sql
+SELECT recorded_at, topic, partition_id, record_offset, reason, encode(value_sha256,'hex')
+FROM broker_quarantine ORDER BY recorded_at DESC LIMIT 20;
+```
+
+Match the coordinates and digest to the QUARANTINED audit detail. Investigate the publishing client and compare the original command with the retained Kafka record in a restricted environment. The database stores a digest only. A quarantine entry leaves balances and command status untouched. Reconcile pending commands before authorizing recovery. Database errors still hold the offset.
+
 ## Audit failure
 Pause lab writers and workers. Preserve an independent copy of database and logs. Identify the first failing sequence using verification and compare with trusted evidence. Escalate suspected privileged changes. Do not regenerate hashes as a repair.
 

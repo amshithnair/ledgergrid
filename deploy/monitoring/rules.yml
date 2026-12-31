@@ -1,6 +1,15 @@
 groups:
   - name: ledgergrid
     rules:
+      - alert: StalledOutbox
+        expr: ledgergrid_oldest_due_seconds > 60
+        for: 30s
+        annotations:
+          summary: Check publisher leases and Kafka acknowledgements
+      - alert: QuarantinedRecords
+        expr: increase(ledgergrid_quarantined_total[5m]) > 0
+        annotations:
+          summary: Review broker_quarantine and verify the corresponding audit entries
       - alert: ScrapeFailed
         expr: up{job="ledgergrid"} == 0
         for: 1m

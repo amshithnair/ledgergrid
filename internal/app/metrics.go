@@ -26,6 +26,8 @@ SELECT count(*) accepted,
  coalesce(max(extract(epoch FROM now()-accepted_at)) FILTER(WHERE status IN ('ACCEPTED','RETRY')),0) oldest_pending_seconds,
  percentile_cont(0.95) WITHIN GROUP(ORDER BY latency) FILTER(WHERE success) p95_seconds,
  (SELECT count(*) FROM outbox WHERE published_at IS NULL) outbox_pending,
+ (SELECT coalesce(max(extract(epoch FROM now()-due)),0) FROM outbox WHERE published_at IS NULL AND due<=now()) oldest_due_seconds,
+ (SELECT count(*) FROM broker_quarantine) quarantined_total,
  (SELECT count(*) FROM audit_events WHERE body->>'action'='RETRY') retries_total,
  (SELECT coalesce(sum(jsonb_array_length(exceptions)),0) FROM recent) discrepancies
 FROM cohort`
