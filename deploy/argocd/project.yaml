@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ledgergrid
+  namespace: argocd
+spec:
+  description: Namespace-scoped Ledgergrid processes
+  sourceRepos:
+    - https://github.com/amshithnair/ledgergrid.git
+  destinations:
+    - namespace: ledgergrid-gitops
+      server: https://kubernetes.default.svc
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: ""
+      kind: Service

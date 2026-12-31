@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ledgergrid
+  namespace: argocd
+spec:
+  project: ledgergrid
+  destination:
+    namespace: ledgergrid-gitops
+    server: https://kubernetes.default.svc
+  source:
+    repoURL: https://github.com/amshithnair/ledgergrid.git
+    targetRevision: dffd0e177c7bcb710a24066138a0c43b2be08c49
+    path: deploy/helm/ledgergrid
+    helm:
+      releaseName: ledgergrid
+      valueFiles:
+        - values.yaml
+  syncPolicy:
+    syncOptions:
+      - FailOnSharedResource=true
+      - PruneLast=true
