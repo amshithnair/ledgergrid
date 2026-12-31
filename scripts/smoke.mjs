@@ -87,6 +87,7 @@ await reconcile('exceptions',[{...expected[0],amount_minor:99},{...expected[1],c
 
 await send(event(6,'REPAYMENT_POSTED','first',40),'DUPLICATE')
 assert.equal(await send(event(7,'REPAYMENT_POSTED','first',41),'REJECTED'),'REFERENCE_CONFLICT')
+await reconcile('after-conflicts',expected,['CONFLICT','DUPLICATE'])
 await api('events/'+events[0].event_id+'/replay',{reason:'test'},403)
 await api('events/'+events[0].event_id+'/replay',{reason:'test'},409,'OPERATOR')
 const loan=await api('loans/'+loan_id)

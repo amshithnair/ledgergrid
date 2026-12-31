@@ -1153,10 +1153,13 @@
             "additionalProperties": true
           },
           "observed": {
+            "description": "Journal record, event UUID for DUPLICATE or CONFLICT, or null when missing.",
             "type": [
               "object",
+              "string",
               "null"
             ],
+            "format": "uuid",
             "additionalProperties": true
           },
           "category": {
