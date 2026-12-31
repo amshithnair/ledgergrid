@@ -27,7 +27,10 @@ for(const [path,item] of Object.entries(spec.paths)){
    assert(operation.security?.some(x=>x.token),`${method.toUpperCase()} ${path} is missing bearer auth`)
    assert(operation.responses['401'],`${method.toUpperCase()} ${path} is missing 401`)
    assert(operation.description?.includes('X-Request-ID'),`${method.toUpperCase()} ${path} omits request-ID behavior`)
-   assert.equal(resolve(success.$ref)?.content?.['application/json']?.schema!==undefined,true,`${method.toUpperCase()} ${path} has no typed JSON response`)
+   assert(resolve(operation.responses['401'].$ref)?.headers?.['X-Request-ID'],`${method.toUpperCase()} ${path} omits request-ID on errors`)
+   const successResponse=resolve(success.$ref)
+   assert(successResponse?.headers?.['X-Request-ID'],`${method.toUpperCase()} ${path} omits the request-ID response header`)
+   assert.equal(successResponse?.content?.['application/json']?.schema!==undefined,true,`${method.toUpperCase()} ${path} has no typed JSON response`)
   }
   if(method==='post')assert(operation.requestBody?.content?.['application/json']?.schema,`${method.toUpperCase()} ${path} has no request schema`)
  }

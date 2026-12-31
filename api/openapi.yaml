@@ -602,6 +602,11 @@
               }
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "EventRecord": {
@@ -612,6 +617,11 @@
               "$ref": "#/components/schemas/EventRecord"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "EventReceipt": {
@@ -621,6 +631,11 @@
             "schema": {
               "$ref": "#/components/schemas/EventReceipt"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -636,6 +651,11 @@
               }
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "LoanRecord": {
@@ -645,6 +665,11 @@
             "schema": {
               "$ref": "#/components/schemas/LoanRecord"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -660,6 +685,11 @@
               }
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "ReconciliationRunsPage": {
@@ -674,6 +704,11 @@
               }
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "ReconciliationRun": {
@@ -684,6 +719,11 @@
               "$ref": "#/components/schemas/ReconciliationRun"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "RunReceipt": {
@@ -693,6 +733,11 @@
             "schema": {
               "$ref": "#/components/schemas/RunReceipt"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -708,6 +753,11 @@
               }
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "AuditVerification": {
@@ -717,6 +767,11 @@
             "schema": {
               "$ref": "#/components/schemas/AuditVerification"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -728,6 +783,11 @@
               "$ref": "#/components/schemas/EventReceipt"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "BatchReceipt": {
@@ -737,6 +797,11 @@
             "schema": {
               "$ref": "#/components/schemas/BatchReceipt"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -748,6 +813,11 @@
               "$ref": "#/components/schemas/Overview"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "Unauthorized": {
@@ -757,6 +827,11 @@
             "schema": {
               "$ref": "#/components/schemas/Error"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -768,6 +843,11 @@
               "$ref": "#/components/schemas/Error"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "NotFound": {
@@ -777,6 +857,11 @@
             "schema": {
               "$ref": "#/components/schemas/Error"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -788,6 +873,11 @@
               "$ref": "#/components/schemas/Error"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "InvalidRequest": {
@@ -798,6 +888,11 @@
               "$ref": "#/components/schemas/Error"
             }
           }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
+          }
         }
       },
       "ServiceError": {
@@ -807,6 +902,11 @@
             "schema": {
               "$ref": "#/components/schemas/Error"
             }
+          }
+        },
+        "headers": {
+          "X-Request-ID": {
+            "$ref": "#/components/headers/RequestID"
           }
         }
       },
@@ -1443,6 +1543,15 @@
       "token": {
         "type": "http",
         "scheme": "bearer"
+      }
+    },
+    "headers": {
+      "RequestID": {
+        "description": "Unique request correlation UUID. Present on every /api/v1 response.",
+        "schema": {
+          "type": "string",
+          "format": "uuid"
+        }
       }
     }
   }

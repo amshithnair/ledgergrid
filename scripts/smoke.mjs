@@ -2,15 +2,52 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {createHash,randomUUID} from 'node:crypto'
 const env=Object.fromEntries(readFileSync('.env','utf8').trim().split(/\r?\n/).map(x=>x.split('=')))
+const contract=JSON.parse(readFileSync('api/openapi.yaml','utf8'))
 const seed=process.argv.slice(2).find(x=>!x.startsWith('--'))||randomUUID()
 const id=x=>createHash('sha256').update(seed+x).digest('hex').slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5')
 const loan_id=id('loan'),source='lab-'+loan_id
 console.log({seed,loan_id})
+function validateSchema(schema,value,location){
+ if(schema.$ref)return validateSchema(schemaRef(schema.$ref),value,location)
+ const types=Array.isArray(schema.type)?schema.type:schema.type?[schema.type]:[]
+ const matches=type=>type==='null'?value===null:type==='object'?value!==null&&typeof value==='object'&&!Array.isArray(value):type==='array'?Array.isArray(value):type==='integer'?typeof value==='number'&&Number.isInteger(value):type==='number'?typeof value==='number':type==='boolean'?typeof value==='boolean':typeof value==='string'
+ assert(types.length===0||types.some(matches),`${location} has an invalid type`)
+ if(schema.enum)assert(schema.enum.includes(value),`${location} is not in its enum`)
+ if(Object.hasOwn(schema,'const'))assert.equal(value,schema.const,`${location} has an unexpected constant`)
+ if(value&&typeof value==='object'&&!Array.isArray(value)){
+  for(const key of schema.required||[])assert(Object.hasOwn(value,key),`${location}.${key} is required`)
+  if(schema.additionalProperties===false)for(const key of Object.keys(value))assert(Object.hasOwn(schema.properties||{},key),`${location}.${key} is not allowed`)
+  for(const [key,child] of Object.entries(schema.properties||{}))if(Object.hasOwn(value,key))validateSchema(child,value[key],`${location}.${key}`)
+ }
+ if(Array.isArray(value)){
+  if(schema.maxItems!==undefined)assert(value.length<=schema.maxItems,`${location} exceeds maxItems`)
+  for(let index=0;index<value.length;index++)validateSchema(schema.items||{},value[index],`${location}[${index}]`)
+ }
+}
+function schemaRef(ref){
+ assert(ref.startsWith('#/'),'external response schema references are not supported')
+ return ref.slice(2).split('/').map(x=>x.replaceAll('~1','/').replaceAll('~0','~')).reduce((value,key)=>value?.[key],contract)
+}
+function responseSchema(method,path,status){
+ const route='/api/v1/'+path.split('?')[0]
+ const segments=route.split('/')
+ const entry=Object.entries(contract.paths).find(([template])=>{
+  const parts=template.split('/')
+  return parts.length===segments.length&&parts.every((part,index)=>part.startsWith('{')&&part.endsWith('}')||part===segments[index])
+ })
+ assert(entry,`no OpenAPI path for ${method} ${route}`)
+ const response=entry[1][method.toLowerCase()].responses[String(status)]
+ assert(response,`no OpenAPI response ${status} for ${method} ${route}`)
+ const resolved=response.$ref?schemaRef(response.$ref):response
+ return resolved.content?.['application/json']?.schema
+}
 async function api(path,body,code=body?202:200,role='WRITER'){
  const port=process.argv.includes('--kind')?18081:18080
  const r=await fetch('http://127.0.0.1:'+port+'/api/v1/'+path,{method:body?'POST':'GET',body:JSON.stringify(body),redirect:'error',headers:{Authorization:'Bearer '+env[role+'_TOKEN'],'Content-Type':'application/json','Idempotency-Key':body?.event_id||'none'}})
  const data=await r.json()
  assert.equal(r.status,code,JSON.stringify(data))
+ assert.match(r.headers.get('x-request-id')||'',/^[0-9a-f-]{36}$/i)
+ validateSchema(responseSchema(body?'post':'get',path,code),data,path)
  return data
 }
 function event(n,event_type,business_ref,amount_minor){
