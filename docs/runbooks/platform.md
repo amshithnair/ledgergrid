@@ -1,0 +1,59 @@
+# Local platform operations
+
+Use a trusted local Docker engine with sufficient free storage for Kubernetes, Go caches, image layers and scanner databases. Check free host space before building. Never prune a shared Docker engine or delete persistent volumes to make room. Run the [Compose quick start](../../README.md#quick-start) first, including migrations and one smoke run.
+
+## Deployment boundary
+
+The [Helm chart](../../deploy/helm/ledgergrid) runs the API, outbox publisher and Kafka worker on Kubernetes. The lab profile reuses PostgreSQL and Kafka on the Ledgergrid Docker network. No extra ledgers or topics are required. The Compose and kind workers share a consumer group. A successful request through the Kubernetes API does not identify which worker processed the event. For a Kubernetes-only application tier, stop only the Compose application processes during an approved lab window and restore them after testing.
+
+Use PowerShell 7.3+, kind, kubectl, Helm 3 and Node 22. The tested environment used kind 0.32, Kubernetes 1.36.1 and Helm 3.14. Run these from the root in separate processes, which keeps the default kubeconfig unchanged.
+
+```powershell
+docker compose build api
+pwsh -NoProfile -File scripts/kind.ps1
+pwsh -NoProfile -File scripts/kind-smoke.ps1
+pwsh -NoProfile -File scripts/kind.ps1 -Action status
+```
+
+The script creates only the ledgergrid-phase6 cluster, using a pinned node image, and stores its kubeconfig in ignored .local/kind.yaml. The private Docker bridge resolves db and kafka using Kubernetes Services and EndpointSlices. Rerun deploy after a database or broker container changes IP. A mismatch in cluster identity aborts the script. The smoke test forwards port 18081 on 127.0.0.1 temporarily and releases it afterward.
+
+The chart expects an existing ledgergrid-runtime Secret containing PGPASSWORD and the three scoped token keys. The local script supplies it from .env over standard input. Only the API receives token keys. No pod receives database administrator credentials. Restart deployments after rotating any environment-backed Secret. Migrations run via Compose before deployment. Require backward-compatible schema changes before a rolling update. Helm rollback does not undo migrations, commands or journal entries.
+
+## Rollout and rollback
+
+Build a candidate from a different reviewed source revision and give it a unique local tag. Use only a compatible release. These commands exercise a real upgrade and then intentionally restore the release that preceded the trial.
+
+```powershell
+docker build -t ledgergrid-local:trial-02 .
+kind load docker-image ledgergrid-local:trial-02 --name ledgergrid-phase6
+pwsh -NoProfile -File scripts/kind.ps1 -Action rollback-test -Tag trial-02
+```
+
+The test checks every deployment image, submits a synthetic lifecycle, rolls back in a finally block, verifies the restored images and repeats the lifecycle. Upgrade readiness failures use Helm atomic rollback. Verify history and audit again after any interruption.
+
+```powershell
+helm --kubeconfig .local/kind.yaml history lg -n ledgergrid
+kubectl --kubeconfig .local/kind.yaml -n ledgergrid get pods
+kubectl --kubeconfig .local/kind.yaml -n ledgergrid logs deploy/lg-worker --tail=30
+```
+
+The lab's normal release is 0.2.0. Do not promote the old test images built with Go 1.26.5. To suspend the Kubernetes tier without deleting resources, scale down the three deployments, then stop only the dedicated node. The Compose lab stays online.
+
+```powershell
+kubectl --kubeconfig .local/kind.yaml -n ledgergrid scale deployment lg-api lg-worker lg-publisher --replicas=0
+docker stop ledgergrid-phase6-control-plane
+```
+
+Resume with docker start ledgergrid-phase6-control-plane, wait for node readiness, then rerun the deploy and smoke commands.
+
+## Jenkins
+
+The [pipeline](../../Jenkinsfile) requires a trusted, disposable Linux agent labeled ledgergrid-linux with Git, Go 1.26.12, Node 22, npm, Docker with Compose 2.24.4+ and BuildKit, Trivy, Helm 3, kubectl and Terraform 1.14.7. Use a clean checkout without .env. Restrict Docker daemon access to trusted jobs. The pipeline runs unit checks, tests the console build, renders deployment configuration, executes offline Terraform checks, runs the Kafka/PostgreSQL race suite, builds a commit-tagged image and scans for HIGH and CRITICAL findings. Reports live in .local/reports. There is no publish or deploy stage.
+
+Run sh scripts/ci-proof.sh only in that disposable agent context. It generates ephemeral credentials, uses an isolated Compose project and tears down only its own containers and network. Do not run Jenkins against the laptop's live Docker socket.
+
+## Argo CD
+
+The [Argo CD resources](../../deploy/argocd) use manual sync and restrict workloads to ledgergrid-gitops. Render with kubectl kustomize deploy/argocd. They are not installed by the kind script. Before activating them, make the pinned chart commit available to the controller through an approved Git push, configure read-only private repository access outside Git, and provision the namespace and runtime Secret. Supply reachable, already migrated db and kafka services in that namespace and check the broker's advertised listener. Do not use two controllers for the same resources.
+
+The local profile expects the preloaded image on every node. To pull a published artifact, explicitly set image.repository, image.digest and image.pullPolicy in the reviewed environment configuration. The chart rejects registry pulls without a SHA-256 digest. No registry push or cluster synchronization is automated. See the [GCP sandbox guidance](../../deploy/terraform/gcp/README.md) for infrastructure boundaries.
