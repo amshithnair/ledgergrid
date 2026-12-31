@@ -1,0 +1,17 @@
+@import "tailwindcss";
+:root{font:15px system-ui;--bg:#f3f5f7;--fg:#152534;--line:#d9e0e6;--pane:white;--accent:#006856;--muted:#526579}
+:root.dark{--bg:#10171e;--fg:#ecf4f8;--line:#304250;--pane:#19242f;--accent:#69e1bd;--muted:#adc0cf}
+body{background:var(--bg);color:var(--fg)}
+header,section,article,dialog{background:var(--pane);border:1px solid var(--line);border-radius:12px}
+header{border-radius:0}
+button,input,select{border:1px solid var(--line);border-radius:7px;padding:.55rem .85rem;background:var(--pane);color:var(--fg)}
+button{cursor:pointer;font-weight:550}
+button:hover,button.active{background:var(--fg);color:var(--bg)}
+small,th{color:var(--muted);text-transform:uppercase;font-size:.74rem;font-weight:650;letter-spacing:.08em}
+td,th{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+td{font:13px ui-monospace,monospace}
+td button{color:var(--accent);padding:.2rem .55rem}
+h1{font-size:2rem;font-weight:620;letter-spacing:-.045em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+strong{color:var(--accent)}
+

@@ -1,0 +1,2 @@
+# 001 Local topology
+One versioned Go binary runs as separate API, publisher, worker and migration processes. Shared code limits protocol drift. Synchronous reconciliation inside the API is appropriate for bounded local manifests. Split it out when snapshots approach HTTP deadlines. PostgreSQL is authoritative. One Kafka broker and partition provide no HA. Only expose HTTP on loopback. Keep secrets out of builds. Use distinct migration and runtime logins.

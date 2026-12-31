@@ -1,0 +1,5 @@
+[
+ {"external_ref":"fund","event_type":"LOAN_FUNDED","currency":"INR","amount_minor":100},
+ {"external_ref":"first","event_type":"REPAYMENT_POSTED","currency":"INR","amount_minor":40},
+ {"external_ref":"last","event_type":"REPAYMENT_POSTED","currency":"INR","amount_minor":60}
+]

@@ -1,0 +1,21 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./deploy/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/monitoring/rules.yml:/etc/prometheus/rules.yml:ro
+    ports: ["127.0.0.1:19090:9090"]
+  alertmanager:
+    image: prom/alertmanager:v0.28.1
+    ports: ["127.0.0.1:19093:9093"]
+  grafana:
+    image: grafana/grafana:12.3.1
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports: ["127.0.0.1:13000:3000"]
+    volumes:
+      - ./deploy/monitoring/source.yml:/etc/grafana/provisioning/datasources/source.yml:ro
+      - ./deploy/monitoring/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./deploy/monitoring/business.json:/var/lib/grafana/dashboards/business.json:ro

@@ -1,0 +1,30 @@
+services:
+  testdb:
+    image: postgres:16.13-alpine
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: proof
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-d","proof"]
+      interval: 2s
+      retries: 30
+  proof:
+    image: ledgergrid-proof:0.1.0
+    build:
+      context: .
+      target: build
+    volumes:
+      - .:/src:ro
+      - testcache:/root/.cache/go-build
+    depends_on:
+      testdb: {condition: service_healthy}
+    environment:
+      PGHOST: testdb
+      PGUSER: postgres
+      PGDATABASE: proof
+      PGPASSWORD: ${DB_PASSWORD}
+    command: go test -p 2 -race -tags "integration nomsgpack" -count=1 -v ./...
+volumes:
+  testcache:
+

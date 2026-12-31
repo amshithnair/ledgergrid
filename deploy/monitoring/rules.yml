@@ -1,0 +1,21 @@
+groups:
+  - name: ledgergrid
+    rules:
+      - alert: ScrapeFailed
+        expr: up{job="ledgergrid"} == 0
+        for: 1m
+        annotations:
+          summary: Check API and database readiness
+      - alert: PendingPastDeadline
+        expr: ledgergrid_oldest_pending_seconds > 60
+        for: 30s
+        annotations:
+          summary: Check broker, publisher leases and worker offsets
+      - alert: DeadLetters
+        expr: ledgergrid_dead_letters > 0
+        annotations:
+          summary: Inspect predecessor status before operator replay
+      - alert: ReconciliationExceptions
+        expr: ledgergrid_discrepancies > 0
+        annotations:
+          summary: Review latest runs per batch against external references

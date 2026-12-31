@@ -1,0 +1,138 @@
+{
+  "title": "Ledgergrid · Synthetic operations",
+  "uid": "lg",
+  "schemaVersion": 39,
+  "refresh": "10s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "60s completion fraction",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_on_time / ledgergrid_due"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "P95 seconds",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_p95_seconds"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pending commands",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_pending"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Unpublished",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_outbox_pending"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Dead letters",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_dead_letters"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Latest exceptions by batch · total",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ledgergrid"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ledgergrid_discrepancies"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+services:
+  load:
+    image: grafana/k6:1.0.0
+    volumes: ["./test/load.js:/load.js:ro"]
+    environment:
+      WRITER_TOKEN: ${WRITER_TOKEN}
+      SEED: ${SEED:?supply a fresh load seed}
+    command: run --quiet /load.js
