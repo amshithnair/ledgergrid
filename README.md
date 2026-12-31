@@ -10,7 +10,7 @@ The lab runs a synthetic loan from acquisition through final repayment. PostgreS
 
 ## Quick start
 
-Use Docker Desktop with Linux containers or Docker Engine with Compose v2+, and Node.js 22. The [Go module](go.mod) specifies Go 1.26.5 for host-side tests and the Temporal worker. The core services build inside Docker.
+Use Docker Desktop with Linux containers or Docker Engine with Compose v2+, and Node.js 22. The [Go module](go.mod) specifies Go 1.26.12 for host-side tests and the Temporal worker. The core services build inside Docker.
 
 Run these commands from the repository root in PowerShell or an Ubuntu shell.
 
