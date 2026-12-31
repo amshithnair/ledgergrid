@@ -15,3 +15,5 @@ spec:
       kind: Deployment
     - group: ""
       kind: Service
+    - group: discovery.k8s.io
+      kind: EndpointSlice
