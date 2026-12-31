@@ -169,6 +169,7 @@ func TestProof(t *testing.T) {
 	for _, role := range []string{"VIEWER", "WRITER", "OPERATOR"} {
 		t.Setenv(role+"_TOKEN", uuid.NewString())
 	}
+	t.Setenv("OPERATOR_ACCOUNTS", `{"reviewer":"`+os.Getenv("OPERATOR_TOKEN")+`","second":"`+uuid.NewString()+`"}`)
 	a.Routes(r)
 	verify := func(role string, want bool) {
 		req := httptest.NewRequest("GET", "/api/v1/audit/verify", nil)
@@ -236,6 +237,12 @@ func TestProof(t *testing.T) {
 		t.Fatalf("operator replay: %d %s", res.Code, res.Body.String())
 	}
 	var persistedRequestID uuid.UUID
+	var actor, auditActor string
+	must(db.QueryRow(c, `SELECT r.actor,a.body->>'actor' FROM replay_requests r JOIN audit_events a
+		ON a.body->>'event_id'=r.event_id::text WHERE r.request_id=$1 AND a.body->>'action'='REPLAY'`, requestID).Scan(&actor, &auditActor))
+	if actor != "operator:reviewer" || auditActor != actor {
+		t.Fatal("incorrect authenticated operator attribution")
+	}
 	must(db.QueryRow(c, "SELECT request_id FROM replay_requests WHERE event_id=$1", replayable.Event.ID).Scan(&persistedRequestID))
 	if persistedRequestID != requestID {
 		t.Fatalf("replay request id %s, response request id %s", persistedRequestID, requestID)

@@ -39,8 +39,28 @@ func decode(g *gin.Context, v any) bool {
 }
 func (a App) Routes(r *gin.Engine) {
 	tokens := map[string]string{}
+	operators := map[string]string{}
+	if raw := os.Getenv("OPERATOR_ACCOUNTS"); raw != "" {
+		if json.Unmarshal([]byte(raw), &operators) != nil || len(operators) == 0 {
+			panic("invalid operator accounts")
+		}
+	}
+	actors := map[string]string{}
 	for _, role := range []string{"WRITER", "VIEWER", "OPERATOR"} {
 		token := os.Getenv(role + "_TOKEN")
+		if role == "OPERATOR" {
+			if len(operators) == 0 {
+				operators["shared-lab"] = token
+			}
+			for name, credential := range operators {
+				if !domain.Identifier.MatchString(name) || len(credential) < 32 || tokens[credential] != "" {
+					panic("invalid or duplicate operator credential")
+				}
+				tokens[credential] = role
+				actors[credential] = "operator:" + name
+			}
+			continue
+		}
 		if len(token) < 32 || tokens[token] != "" {
 			panic("missing or repeated token")
 		}
@@ -53,6 +73,7 @@ func (a App) Routes(r *gin.Engine) {
 		for token, role := range tokens {
 			if subtle.ConstantTimeCompare([]byte(g.GetHeader("Authorization")), []byte("Bearer "+token)) == 1 {
 				g.Set("role", role)
+				g.Set("actor", actors[token])
 				return
 			}
 		}
@@ -94,13 +115,14 @@ func (a App) Routes(r *gin.Engine) {
 				return conflict
 			}
 			requestID := uuid.MustParse(g.GetString("id"))
-			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason,request_id) VALUES($1,$2,$3)", id, b.Reason, requestID); err != nil {
+			actor := g.GetString("actor")
+			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason,request_id,actor) VALUES($1,$2,$3,$4)", id, b.Reason, requestID, actor); err != nil {
 				return err
 			}
 			if _, err = t.Exec(c, "INSERT INTO outbox(event_id) VALUES($1)", id); err != nil {
 				return err
 			}
-			_, err = t.Exec(c, "SELECT append_audit('operator','REPLAY',$1,$2)", id, b.Reason+"; request_id="+requestID.String())
+			_, err = t.Exec(c, "SELECT append_audit($1,'REPLAY',$2,$3)", actor, id, b.Reason+"; request_id="+requestID.String())
 			return err
 		})
 		result(g, err, gin.H{"event_id": id, "status": "ACCEPTED"})
