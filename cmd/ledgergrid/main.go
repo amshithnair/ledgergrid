@@ -11,7 +11,9 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"regexp"
+	"syscall"
 	"time"
 )
 
@@ -28,13 +30,14 @@ func main() {
 	}
 	mode := os.Args[1]
 	if mode == "probe" {
-		r, err := http.Get("http://localhost:8080/health/ready")
+		r, err := (&http.Client{Timeout: 3 * time.Second}).Get("http://127.0.0.1:8080/health/ready")
 		if err != nil || r.StatusCode != 200 {
 			os.Exit(1)
 		}
 		return
 	}
-	c := context.Background()
+	c, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	if os.Getenv("PGHOST") == "" || os.Getenv("PGPASSWORD") == "" {
 		panic("missing DB configuration")
 	}
@@ -59,14 +62,15 @@ func main() {
 	r := gin.New()
 	r.Use(gin.Recovery())
 	var k *kgo.Client
+	var metrics *http.Server
+	stopped := make(chan struct{})
 	switch mode {
 	case "api":
 		a.Routes(r)
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /metrics", a.Metrics)
-		go func() {
-			check((&http.Server{Addr: ":9090", Handler: mux, ReadHeaderTimeout: 5 * time.Second}).ListenAndServe())
-		}()
+		metrics = &http.Server{Addr: ":9090", Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+		go serve(metrics)
 	case "publisher", "worker":
 		if os.Getenv("BROKER") == "" {
 			panic("missing broker")
@@ -77,7 +81,11 @@ func main() {
 		}
 		k, err = kgo.NewClient(opts...)
 		check(err)
-		go a.Run(c, k, mode == "worker")
+		go func() {
+			defer close(stopped)
+			a.Run(c, k, mode == "worker")
+			k.CloseAllowingRebalance()
+		}()
 	default:
 		panic("unknown mode")
 	}
@@ -85,12 +93,33 @@ func main() {
 	r.GET("/health/ready", func(g *gin.Context) {
 		ctx, cancel := context.WithTimeout(g.Request.Context(), 2*time.Second)
 		defer cancel()
-		if db.Ping(ctx) != nil || k != nil && k.Ping(ctx) != nil {
+		if c.Err() != nil || db.Ping(ctx) != nil || k != nil && k.Ping(ctx) != nil {
 			g.Status(503)
 			return
 		}
 		g.Status(200)
 	})
 	srv := http.Server{Addr: ":8080", Handler: r, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second}
-	check(srv.ListenAndServe())
+	go serve(&srv)
+	<-c.Done()
+	shutdown, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	check(srv.Shutdown(shutdown))
+	if metrics != nil {
+		check(metrics.Shutdown(shutdown))
+	}
+	if k != nil {
+		select {
+		case <-stopped:
+		case <-shutdown.Done():
+			check(shutdown.Err())
+		}
+	}
+	slog.Info("shutdown complete", "mode", mode)
+}
+
+func serve(s *http.Server) {
+	if err := s.ListenAndServe(); err != http.ErrServerClosed {
+		check(err)
+	}
 }
