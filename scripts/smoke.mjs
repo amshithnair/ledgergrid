@@ -7,7 +7,8 @@ const id=x=>createHash('sha256').update(seed+x).digest('hex').slice(0,32).replac
 const loan_id=id('loan'),source='lab-'+loan_id
 console.log({seed,loan_id})
 async function api(path,body,code=body?202:200,role='WRITER'){
- const r=await fetch('http://127.0.0.1:18080/api/v1/'+path,{method:body?'POST':'GET',body:JSON.stringify(body),headers:{Authorization:'Bearer '+env[role+'_TOKEN'],'Content-Type':'application/json','Idempotency-Key':body?.event_id||'none'}})
+ const port=process.argv.includes('--kind')?18081:18080
+ const r=await fetch('http://127.0.0.1:'+port+'/api/v1/'+path,{method:body?'POST':'GET',body:JSON.stringify(body),redirect:'error',headers:{Authorization:'Bearer '+env[role+'_TOKEN'],'Content-Type':'application/json','Idempotency-Key':body?.event_id||'none'}})
  const data=await r.json()
  assert.equal(r.status,code,JSON.stringify(data))
  return data
