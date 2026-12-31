@@ -56,6 +56,10 @@ pwsh -NoProfile -File scripts/kind.ps1 -Action status
 pwsh -NoProfile -File scripts/kind-smoke.ps1
 ```
 
+## Recover the combined lab after Docker restarts
+
+Wait for Compose PostgreSQL and Kafka to become healthy. When both the Helm and Argo CD deployments are installed, run `pwsh -File scripts/kind.ps1 -Action refresh-bridge` from the repository root. This refreshes the two EndpointSlices in each namespace and updates the local Argo CD Application's inline bridge values. Check the Helm release values before a future rollback, which can restore an old IP. Verify both namespaces and check unpublished commands before resuming load.
+
 ## Jenkins
 
 The [pipeline](../../Jenkinsfile) requires a trusted, disposable Linux agent labeled ledgergrid-linux with Git, Go 1.26.12, Node 22, npm, Docker with Compose 2.24.4+ and BuildKit, Trivy, Helm 3, kubectl and Terraform 1.14.7. Use a clean checkout without .env. Restrict Docker daemon access to trusted jobs. The pipeline runs unit checks, tests the console build, renders deployment configuration, executes offline Terraform checks, runs the Kafka/PostgreSQL race suite, builds a commit-tagged image and scans for HIGH and CRITICAL findings. Reports live in .local/reports. There is no publish or deploy stage.

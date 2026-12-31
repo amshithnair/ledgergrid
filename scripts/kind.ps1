@@ -1,5 +1,5 @@
 # Run from the repository root with PowerShell 7.3+.
-param([ValidateSet('deploy','rollback-test','status')][string]$Action='deploy',
+param([ValidateSet('deploy','rollback-test','status','refresh-bridge')][string]$Action='deploy',
       [ValidatePattern('^[a-z0-9][a-z0-9.-]+$')][string]$Tag='0.2.0')
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
@@ -15,7 +15,7 @@ if (!(Test-Path $env:KUBECONFIG)) {
     kind create cluster --name $cluster --image kindest/node@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5 --kubeconfig $env:KUBECONFIG --wait 150s
 }
 if ((kubectl config current-context) -ne "kind-$cluster" -or (kubectl get nodes -o name) -ne "node/$node") {throw 'Wrong cluster'}
-if ($Action -eq 'deploy') {
+if ($Action -in 'deploy','refresh-bridge') {
     $network='ledgergrid-lab_default'
     $members=(docker network inspect $network | ConvertFrom-Json).Containers.PSObject.Properties.Value.Name
     if ($node -notin $members) {docker network connect $network $node}
@@ -25,6 +25,25 @@ if ($Action -eq 'deploy') {
         if (!$cid) {throw "Start the Compose lab first ($dep missing)"}
         $ips[$dep]=(docker inspect $cid | ConvertFrom-Json).NetworkSettings.Networks.$network.IPAddress
         if (!$ips[$dep]) {throw "Missing network for $dep"}
+    }
+    if ($Action -eq 'refresh-bridge') {
+        $app=kubectl -n argocd get application ledgergrid -o json | ConvertFrom-Json
+        if ($app.spec.destination.namespace -ne 'ledgergrid-gitops') {throw 'Unexpected Argo destination'}
+        $values=$app.spec.source.helm.values
+        if ($values -notmatch "^bridge: \{db: '?[0-9.]+'?, kafka: '?[0-9.]+'?\}\s*$") {
+            throw 'Review custom Helm values before refreshing the local bridge'
+        }
+        $desired="bridge: {db: $($ips.db), kafka: $($ips.kafka)}`n"
+        $patch=@{metadata=@{resourceVersion=$app.metadata.resourceVersion};spec=@{source=@{helm=@{values=$desired}}}} | ConvertTo-Json -Depth 6 -Compress
+        kubectl -n argocd patch application ledgergrid --type merge -p $patch
+        foreach ($namespace in $ns,'ledgergrid-gitops') {
+            foreach ($dep in 'db','kafka') {
+                $change=ConvertTo-Json -Compress -InputObject @(@{op='replace';path='/endpoints/0/addresses/0';value=$ips[$dep]})
+                kubectl -n $namespace patch endpointslice "$dep-lab" --type=json -p $change
+            }
+            kubectl -n $namespace get endpointslices db-lab kafka-lab
+        }
+        return
     }
     kind load docker-image "ledgergrid-local:$Tag" --name $cluster
     kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply -f -
