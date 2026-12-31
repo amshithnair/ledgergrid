@@ -8,6 +8,7 @@ pipeline {
   environment {
     CHECKPOINT_DISABLE = '1'
     TF_IN_AUTOMATION = 'true'
+    GOMAXPROCS = '2'
   }
   stages {
     stage('Source and unit tests') {
@@ -16,6 +17,8 @@ pipeline {
           set -eu
           test ! -e .env
           mkdir -p .local/reports
+          git rev-parse HEAD | tee .local/reports/revision.txt
+          git diff --exit-code HEAD -- .
           go mod verify
           go vet -tags nomsgpack ./...
           go test -tags nomsgpack ./...
