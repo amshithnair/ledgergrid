@@ -1,60 +1,222 @@
 # LEDGERGRID
-Local reliability lab for a synthetic principal-only loan journal. No affiliation with any financial institution. No real funds or personal data.
 
-## Run on Windows PowerShell or Ubuntu
-Use Docker Desktop with Linux containers or Docker Engine with Compose v2+, Node 22 and Go 1.26.5. From the repo root run the following. Skip init if .env exists. Keep it with its database volume. The script refuses to overwrite secrets.
+**What happens if a worker records a repayment and crashes before it acknowledges Kafka?** LEDGERGRID lets you reproduce that failure window, inspect the redelivery, and verify that the loan balance and journal changed only once.
 
-```
+The lab runs a synthetic loan from acquisition through final repayment. PostgreSQL records financial effects, Kafka delivers commands, and an optional Temporal workflow coordinates the lifecycle. An independent manifest tells you whether the journal contains what you expected.
+
+[Quick start](#quick-start) · [Architecture](#architecture) · [Temporal](#temporal) · [Console](#operations-console) · [Experiments](#reliability-experiments) · [API contract](api/openapi.yaml)
+
+> **Local development only.** Use synthetic data. This project handles no real funds or personal information and has no affiliation with a financial institution. Keep the services on a trusted host.
+
+## Quick start
+
+Use Docker Desktop with Linux containers or Docker Engine with Compose v2+, and Node.js 22. The [Go module](go.mod) specifies Go 1.26.5 for host-side tests and the Temporal worker. The core services build inside Docker.
+
+Run these commands from the repository root in PowerShell or an Ubuntu shell.
+
+**1. Generate local credentials once.** Skip this step if you already have a `.env` file. Keep it with its database volume. The script refuses to overwrite an existing file.
+
+```sh
 node scripts/init.mjs
+```
+
+**2. Start the core.** The API, migration job, publisher, and worker share one image.
+
+```sh
 docker compose build api
 docker compose up -d --no-build --wait
-docker compose ps
-go test ./...
-node scripts/smoke.mjs --recovery
-docker compose -f compose.yaml -f compose.test.yaml run --build --rm proof
+docker compose ps -a
 ```
 
-All processes share one local image. Build once before starting them. For the shorter lifecycle smoke use `./scripts/smoke.ps1` in PowerShell or `sh scripts/smoke.sh` in Ubuntu. Supply a new seed argument per run. An omitted seed generates a fresh namespace, printed for reproduction in a clean database. The recovery variant waits for four scheduled retries and exhaustion before replay. The proof command uses a separate tmpfs database, a dedicated Kafka topic per run and Go race detection. Run one proof at a time. Stop with `docker compose -f compose.yaml -f compose.test.yaml stop`. No volume deletion needed.
+The migration job should exit with code 0. PostgreSQL, Kafka, the API, publisher, and worker should report healthy. Check [API readiness](http://127.0.0.1:18080/health/ready) for HTTP 200. An empty response body is expected.
 
-## Inspect
-Open http://127.0.0.1:18080/health/ready or /health/live. Use the [OpenAPI contract](api/openapi.yaml) under /api/v1. Send the appropriate local token from .env as a Bearer credential. All roles can read. WRITER submits events with Idempotency-Key. OPERATOR imports manifests, runs reconciliation and replays eligible DLQ records with a reason. Never use real identifiers. For list pagination pass the last UUID as cursor, or seq for audit. Journal pages use event_id. Read event status after acceptance. A 202 receipt does not guarantee application.
+**3. Run a loan through the system.**
 
-Use [requirements](docs/PRD.md), [technical design](docs/TRD.md), [delivery status](docs/checklist.md) and [decisions](docs/adr/). Source specifications describe targets. This is a single-host development system. PostgreSQL and Kafka use private Compose networking without TLS. Treat the Docker host and network as trusted. Do not expose them externally.
+```sh
+node scripts/smoke.mjs --recovery
+```
+
+The script prints a seed and loan ID. Save the ID to find the loan in the console. A successful run shows the following.
+
+| Check | Expected result |
+| --- | --- |
+| Loan | `CLOSED` with zero principal outstanding |
+| Journal | Three transactions and six balanced legs |
+| Clean manifest | Three matches and zero exceptions |
+| Deliberately incorrect manifest | `AMOUNT`, `CURRENCY`, `MISSING`, `UNEXPECTED` |
+| Audit chain | `valid: true` |
+| Recovery | `DLQ replay applied once` |
+
+The four discrepancies are intentional. The recovery case submits funding before its prerequisites, waits for retry exhaustion, then supplies the missing events and requests an authorized replay.
+
+For a shorter run, omit `--recovery` or use `./scripts/smoke.ps1` in PowerShell or `sh scripts/smoke.sh` on Ubuntu. Omit the seed to isolate each run. To reproduce a fixture in a clean database, pass its original seed as a positional argument.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    S[Simulator] --> API[Go / Gin API]
+    T[Temporal workflow] -->|Activities| API
+    UI[React console] --> API
+    API -->|Command + outbox| DB[(PostgreSQL 16)]
+    DB -->|Due rows| P[Publisher]
+    P -->|Loan ID key| K[Kafka]
+    K --> W[Worker]
+    W -->|State + journal + outcome + audit| DB
+    M[Expected manifest] -->|Import via API| R[Reconciliation]
+    DB -->|Journal snapshot| R
+    R -->|Run and exceptions| DB
+    API -->|Metrics| PM[Prometheus]
+    PM --> G[Grafana]
+    PM --> A[Alertmanager]
+```
+
+### How a repayment survives redelivery
+
+1. **Intake** commits the command and outbox row together. HTTP `202` means the command is durable. Check its status to learn whether it applied.
+2. **Publication** leases a due row and waits for Kafka acknowledgement. If the publisher stops before marking the row published, another attempt can send the same command again.
+3. **Processing** locks the loan, checks its version and business reference, and commits the state, journal, terminal outcome, and audit record together. The worker commits the Kafka offset afterward.
+4. **Redelivery** finds the durable outcome. A different event ID with the same source, event type, reference, and financial intent also produces no second posting. Changed intent under that reference is a conflict.
+5. **Reconciliation** compares an independently supplied manifest with a repeatable-read snapshot. Each run preserves its results so a later recovery cannot erase the original evidence.
+
+### Accounting model
+
+The lifecycle is `ACQUIRED → APPROVED → FUNDED → CLOSED`. Each loan uses one currency, INR or USD, and integer minor units. Funding must equal principal. Repayments cannot exceed the outstanding amount. The final repayment closes the loan automatically.
+
+| Operation | Debit | Credit |
+| --- | --- | --- |
+| Funding | LoanReceivable | CashClearing |
+| Principal repayment | CashClearing | LoanReceivable |
+
+Acquisition and approval create no postings. The [journal view](migrations/001_core.sql) derives both legs from one positive amount and currency. The audit chain can reveal changes, but a privileged administrator could rewrite it.
 
 ## Temporal
-Start the core first. In the repository root run
 
-```
-docker compose -f compose.yaml -f compose.temporal.yaml up -d --wait temporal
+Start the core first. Launch both the headless development server and its separate web UI, then run one workflow.
+
+```sh
+docker compose -f compose.yaml -f compose.temporal.yaml up -d --wait temporal temporal-ui
 node scripts/workflow.mjs
 ```
 
-Open http://127.0.0.1:18233 for workflow history. The command starts a Go worker, imports independent expectations, executes one new loan and verifies closure and reconciliation. To resume outstanding workflows without starting another use `node scripts/workflow.mjs worker`. See [ADR 003](docs/adr/003-temporal.md). Treat Temporal as a trusted local dev service. It has no production authentication. Workflow errors require investigation. Operator replay remains explicit.
+Open [Temporal Workflows](http://127.0.0.1:18233/namespaces/default/workflows) and select the workflow ID printed by the command. The Go worker imports the expected manifest, submits five commands, waits for each outcome, and checks for a closed loan with three matches.
 
-## Console and telemetry
-```
-docker compose -f compose.yaml -f compose.monitor.yaml up -d --no-build prometheus grafana alertmanager
+- **Start a new loan** with `node scripts/workflow.mjs`.
+- **Resume unfinished workflows** with `node scripts/workflow.mjs worker`. This starts a worker without submitting a new loan.
+- **Investigate a failed workflow** in its activity history. A rejected or dead-lettered command requires review. Temporal does not automatically authorize replay.
+
+The development server listens on `127.0.0.1:17233` for SDK traffic. The browser uses port **18233**. Workflow history lives in a named volume. See [Temporal orchestration decisions](docs/adr/003-temporal.md).
+
+## Operations console
+
+Start Vite in a separate terminal from the repository root.
+
+```sh
 cd web
 npm ci
-npm run build
-node check.mjs
-npm run dev
+npm run dev -- --port 15174 --strictPort
 ```
 
-The optional viewer test requires Edge and populated smoke data. Set BROWSER_CHANNEL to chrome for installed Chrome. Use the local Vite URL with VIEWER_TOKEN. Tokens live in React memory. Grafana runs on http://127.0.0.1:13000/d/lg with user admin and GRAFANA_PASSWORD. Prometheus uses port 19090 and Alertmanager uses 19093. Alerts stay local. The API serves internal metrics on port 9090. Overview values cover all lab history. Pending commands past 60 seconds count against completion until rejected. Duplicate no-ops count as completed. Latest discrepancies sum each batch's newest run, including deliberate test exceptions.
+Open [the console](http://127.0.0.1:15174) and enter `VIEWER_TOKEN` from the root `.env` file. Inspect an event to see its loan journal and audit history. Under **Audit**, select **Verify chain**. **Failure lab** displays recorded experiments. Refresh the other views to retrieve current API data.
 
-## Interruption tests
-Only on the dedicated local lab with no other work in progress, run `node scripts/interruption.mjs worker`, `node scripts/interruption.mjs kafka` or `node scripts/interruption.mjs db` separately. Each stops and restarts one service, leaving volumes intact. If interrupted, run `docker compose start worker kafka db`. See [runbooks](docs/runbooks/operations.md) and [observations](docs/experiments/core.md). Compose may report optional services as orphans when using different file sets. Do not remove them. Stop all lab services with
+### API access
 
+The API base URL is `http://127.0.0.1:18080/api/v1`. Use `Authorization: Bearer <token>` and JSON request bodies. All three roles can read. Keep tokens out of source control, screenshots, and shared logs.
+
+| Local credential | Capabilities |
+| --- | --- |
+| `VIEWER_TOKEN` | Inspect events, loans, journal entries, reconciliation runs, and audit records |
+| `WRITER_TOKEN` | Submit commands to `POST /events` with an `Idempotency-Key` |
+| `OPERATOR_TOKEN` | Import manifests, run reconciliation, and replay eligible dead letters with a reason |
+
+Retry an uncertain submission with the same source, key, and body. An identical request returns the original receipt. Changing the body returns `409`. Follow the receipt with `GET /events/{event_id}` and inspect `GET /loans/{loan_id}/journal` for postings.
+
+List endpoints return up to 100 rows. Pass the last UUID as `cursor`, using `event_id` for journal pages and `seq` for audit pages. See the [OpenAPI contract](api/openapi.yaml) and [working client example](scripts/smoke.mjs).
+
+## Monitoring
+
+```sh
+docker compose -f compose.yaml -f compose.monitor.yaml up -d --no-build prometheus grafana alertmanager
 ```
-docker compose -f compose.yaml -f compose.temporal.yaml -f compose.monitor.yaml -f compose.test.yaml stop
+
+| Service | What to inspect |
+| --- | --- |
+| [Grafana](http://127.0.0.1:13000/d/lg) | Sign in as `admin` using `GRAFANA_PASSWORD` from `.env` |
+| [Prometheus](http://127.0.0.1:19090) | Query `ledgergrid_accepted`, `ledgergrid_pending`, or `ledgergrid_outbox_pending` |
+| [Alertmanager](http://127.0.0.1:19093) | Inspect local alerts for overdue commands, dead letters, and reconciliation exceptions |
+
+The API exposes metrics internally at `api:9090/metrics`. The overview covers the entire lab history. The 60-second completion calculation includes overdue pending commands, excludes rejected commands, and counts successful duplicate no-ops. Exception totals use the latest run per batch, including deliberately incorrect fixtures.
+
+## Reliability experiments
+
+### Recorded results
+
+These are individual local trials on a shared Windows workstation. The [experiment report](docs/experiments/core.md) includes hardware, seeds, and limitations.
+
+| Scenario | Observed result | Evidence |
+| --- | --- | --- |
+| Consumer redelivery and publisher retry | Kafka offsets `0, 0, 1` with three journal transactions for the full loan | [Race suite](docs/experiments/core.md) |
+| Worker stopped for 60 seconds | All 10 queued acquisitions applied within 642 ms of the start command returning | [Interruption report](docs/experiments/interruptions.md) |
+| Database unavailable | Intake returned `503`. Retrying the same command after restart succeeded. | [Interruption report](docs/experiments/interruptions.md) |
+| k6 acquisition ramp | 299 applied, zero HTTP failures, p50 75 ms, p95 123 ms, p99 129 ms | [k6 output](docs/experiments/k6.txt) |
+
+The k6 run measured acquisition only. It does not establish repayment throughput or a sustained service objective. Recovery timings exclude the restart command duration and include polling.
+
+### Run the tests
+
+With the core running, execute these commands from the repository root.
+
+```sh
+go test ./...
+go vet ./...
+docker compose -f compose.yaml -f compose.test.yaml run --build --rm proof
 ```
 
-## Load
-With the lab healthy, set a fresh alphanumeric SEED environment variable before each run. In PowerShell use `$env:SEED='trial01'` or on Ubuntu `export SEED=trial01`. Then run
+The proof suite runs Go race detection against a separate temporary PostgreSQL database and a unique Kafka topic. It exercises rollback, concurrent repayments, lease recovery, redelivery, and audit tampering. Run one proof at a time.
 
+For the console, run `npm run build` and `node check.mjs` from `web/` after installing dependencies and generating smoke data. The browser check uses installed Edge by default. Set `BROWSER_CHANNEL=chrome` to use installed Chrome.
+
+### Interrupt one service
+
+> Run these only in the dedicated local lab while no other work depends on it. Each command stops and restarts one service. Run them separately.
+
+```sh
+node scripts/interruption.mjs worker
+node scripts/interruption.mjs kafka
+node scripts/interruption.mjs db
 ```
+
+If a test is interrupted, restore services with `docker compose start worker kafka db`. Check the [operations runbooks](docs/runbooks/operations.md) before replaying any command.
+
+### Run the k6 profile
+
+Choose a fresh seed for every measurement. In PowerShell use `$env:SEED='trial01'`. On Ubuntu use `export SEED=trial01`.
+
+```sh
 docker compose -f compose.yaml -f compose.load.yaml run --rm load
 ```
 
-The acquisition-only profile holds 10 iterations/s for 15 seconds, then ramps to 20/s over 10 seconds. Each iteration waits for durable application. Completion latency uses the API's database timestamps rounded to milliseconds. Reusing a seed exercises duplicate receipts and invalidates a fresh workload measurement.
+The profile holds 10 iterations per second for 15 seconds, then ramps to 20 over 10 seconds. Latency uses the database acceptance and update timestamps at millisecond precision. Reusing a seed measures duplicate receipts.
+
+## Troubleshooting and shutdown
+
+| Symptom | Next check |
+| --- | --- |
+| Temporal opens a blank page | Run `docker compose -f compose.yaml -f compose.temporal.yaml ps temporal temporal-ui`. Both services must be running. Use port 18233 and the standalone UI from the current Compose file. |
+| API is unavailable | Run `docker compose ps -a` and `docker compose logs --tail 50 migrate api db`. Check that the original `.env` matches the database volume. |
+| Events remain accepted | Run `docker compose logs --tail 50 publisher kafka worker`. Check pending age and broker readiness before retrying. |
+| Compose warns about orphan containers | Optional services can appear as orphans when their Compose files are omitted. Leave them in place. |
+
+Stop Vite and any foreground Temporal worker with Ctrl+C. Stop the lab without removing volumes.
+
+```sh
+docker compose -f compose.yaml -f compose.temporal.yaml -f compose.monitor.yaml -f compose.test.yaml stop
+```
+
+## Project documentation
+
+- [Product requirements](docs/PRD.md) and [technical design](docs/TRD.md) describe the intended scope.
+- [Architecture](docs/adr/001-architecture.md), [transactional integrity](docs/adr/002-integrity.md), and [Temporal](docs/adr/003-temporal.md) explain the implementation choices.
+- [Implementation checklist](docs/checklist.md) distinguishes verified features from remaining work, including distributed tracing, direct Kafka lag metrics, and platform deployment.
+
+The lab uses a single broker, a single database, and an unauthenticated Temporal development server. Internal connections assume a trusted Docker network. Do not expose the lab publicly.

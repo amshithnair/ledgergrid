@@ -1,13 +1,20 @@
 services:
   temporal:
     image: temporalio/temporal:1.4.1
-    command: ["server","start-dev","--ip","0.0.0.0","--db-filename","/tmp/lab.db"]
-    ports: ["127.0.0.1:17233:7233","127.0.0.1:18233:8233"]
+    command: ["server","start-dev","--headless","--ip","0.0.0.0","--db-filename","/tmp/lab.db"]
+    ports: ["127.0.0.1:17233:7233"]
     volumes: [history:/tmp]
     healthcheck:
       test: ["CMD","temporal","operator","cluster","health"]
       interval: 5s
       retries: 20
+  temporal-ui:
+    image: temporalio/ui:2.61.0
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports: ["127.0.0.1:18233:8080"]
+    depends_on:
+      temporal: {condition: service_healthy}
 volumes:
   history:
 
