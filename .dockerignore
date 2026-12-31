@@ -1,5 +1,10 @@
-.git
-.env
-*.exe
-web/node_modules
-web/dist
+*
+!go.mod
+!go.sum
+!cmd/
+!cmd/ledgergrid/
+!cmd/ledgergrid/*.go
+!internal/
+!internal/**/*.go
+!migrations/
+!migrations/*.sql

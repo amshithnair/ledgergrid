@@ -6,3 +6,10 @@ coverage.out
 
 web/node_modules/
 web/dist/
+.local/
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+*.dump
+crash.log
