@@ -213,10 +213,21 @@ Stop Vite and any foreground Temporal worker with Ctrl+C. Stop the lab without r
 docker compose -f compose.yaml -f compose.temporal.yaml -f compose.monitor.yaml -f compose.test.yaml stop
 ```
 
+## Platform delivery
+
+The [local deployment guide](docs/runbooks/platform.md) covers the dedicated kind cluster, Helm upgrades, smoke checks and rollback. The Kubernetes tier uses the existing Compose database and broker. Check host disk space before building or starting another cluster.
+
+| Task | Implementation | Verification |
+| --- | --- | --- |
+| Release and rollback | [Helm chart](deploy/helm/ledgergrid) and [kind script](scripts/kind.ps1) | [Four local release revisions](docs/experiments/phase6.md) |
+| Recovery | [Disposable restore](scripts/restore-proof.mjs) and [PITR design](docs/runbooks/recovery.md) | Matched 12 table fingerprints and verified the snapshot boundary |
+| Delivery pipeline | [Jenkinsfile](Jenkinsfile) and [manual Argo CD sync](deploy/argocd) | Configuration checks only, no controller run |
+| Cloud sandbox | [Terraform modules and cost assumptions](deploy/terraform/gcp/README.md) | Validated locally with mock plans, no resources provisioned |
+
 ## Project documentation
 
 - [Product requirements](docs/PRD.md) and [technical design](docs/TRD.md) describe the intended scope.
 - [Architecture](docs/adr/001-architecture.md), [transactional integrity](docs/adr/002-integrity.md), and [Temporal](docs/adr/003-temporal.md) explain the implementation choices.
-- [Implementation checklist](docs/checklist.md) distinguishes verified features from remaining work, including distributed tracing, direct Kafka lag metrics, and platform deployment.
+- [Implementation checklist](docs/checklist.md) distinguishes verified features from remaining work, including distributed tracing, direct Kafka lag metrics, and controller-based delivery.
 
 The lab uses a single broker, a single database, and an unauthenticated Temporal development server. Internal connections assume a trusted Docker network. Do not expose the lab publicly.

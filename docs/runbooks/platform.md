@@ -44,7 +44,17 @@ kubectl --kubeconfig .local/kind.yaml -n ledgergrid scale deployment lg-api lg-w
 docker stop ledgergrid-phase6-control-plane
 ```
 
-Resume with docker start ledgergrid-phase6-control-plane, wait for node readiness, then rerun the deploy and smoke commands.
+After freeing adequate disk space, resume only the dedicated node. Export its kubeconfig again in case the local API port changed.
+
+```powershell
+docker start ledgergrid-phase6-control-plane
+kind export kubeconfig --name ledgergrid-phase6 --kubeconfig .local/kind.yaml
+kubectl --kubeconfig .local/kind.yaml wait --for=condition=Ready node/ledgergrid-phase6-control-plane --timeout=180s
+pwsh -NoProfile -File scripts/kind.ps1
+kubectl --kubeconfig .local/kind.yaml -n ledgergrid scale deployment lg-api lg-worker lg-publisher --replicas=1
+pwsh -NoProfile -File scripts/kind.ps1 -Action status
+pwsh -NoProfile -File scripts/kind-smoke.ps1
+```
 
 ## Jenkins
 

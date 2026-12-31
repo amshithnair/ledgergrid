@@ -1,0 +1,47 @@
+# Phase 6 local delivery evidence
+
+Windows amd64, Docker Desktop Linux engine, isolated single-node kind 0.32.0 cluster ledgergrid-phase6, Kubernetes v1.36.1. The node joined only the Ledgergrid lab's dependency network in addition to kind networking. The existing Compose application tier was also running. The API port-forward was specific to the Helm deployment. Both tiers used the same database, Kafka topic and consumer group.
+
+## Helm release lg in namespace ledgergrid
+
+|Revision|Action|Image tag|Synthetic smoke seed|Last audit sequence|
+|---|---|---|---|---:|
+|1|Deploy|phase6-a|05fdd6fa-65dc-4fef-901d-12181b199856|723|
+|2|Upgrade|phase6-b|27a09118-3f63-4658-8b8b-3d2a4030abdd|744|
+|3|Rollback to 1|phase6-a|bc5ce7fb-2d45-4be3-8d99-209eb8aaea28|765|
+|4|Patched release|0.2.0|ab2116ce-63fd-4418-b197-115955ebbeb7|786|
+
+Each trial returned HTTP 200 readiness and CLOSED with six balanced legs, three expected matches, zero clean exceptions, and four intentionally seeded categories. All three deployments reported successful rollout. Revision 3 restored the image tags and pod template revision. This was a planned rollback, not an automatic rollback after a failed production deployment. Revision 4 superseded the older builds.
+
+## Build and scan
+
+The initial multi-stage builds used Go 1.26.5. Trivy 0.69.3 flagged HIGH or CRITICAL findings in that standard library. The replacement build pinned Go 1.26.12 and its official builder manifest. Local disk pressure prevented rebuilding a full additional Docker builder layer. We compiled the Linux amd64 static binary on D: with the verified Go 1.26.12 toolchain, using the Dockerfile's nomsgpack, trimpath, buildvcs and stripping settings. We packaged the binary and migrations into the same non-root scratch layout, and deployed that exact local image to both tiers.
+
+- Local image index sha256:0ea4a0d4a91ef1f588cb366cf32b71e8e3118b7952d572e21e76b3e482df1895
+- Trivy image scan, vulnerability scanner only, HIGH and CRITICAL filter, one Go binary, zero matching findings. This does not establish that every dependency or service is secure.
+- The patched multi-stage path and full Jenkins execution remain unverified. The earlier core race report predates the new toolchain.
+
+## Restore
+
+The [restore exercise](../../scripts/restore-proof.mjs) returned the following values.
+
+```json
+{
+  "counts": "13|7|702",
+  "verifiedTables": 12,
+  "archiveBytes": 175050,
+  "markerGapMs": 2420,
+  "missingPostSnapshotMarkers": 1,
+  "restoreAndCheckMs": 2356
+}
+```
+
+Counts represent journal transactions, expected batches and audit events. All table fingerprints matched and no unbalanced entries were found. The two marker timestamps were 2.420 seconds apart. Exactly one post-snapshot marker was absent. The restore took 2.356 seconds through checks in an already-running offline PostgreSQL container. This is a snapshot boundary experiment, not a production RPO or end-to-end RTO.
+
+## Remaining verification
+
+Go 1.26.12 passed go test and go vet with the nomsgpack build tag and go mod verify. After the rollout, the lab host had under 300 MB free on C:. The three kind deployments were scaled to zero and only ledgergrid-phase6-control-plane was stopped. The Compose API, publisher and worker remained healthy, and the API readiness and Temporal web URLs both returned HTTP 200. See the [resume procedure](../runbooks/platform.md).
+
+Terraform 1.14.7 initialized locally with the signed Google 7.10.0 provider and backend disabled. Validation passed. All four mock plans passed for foundation, VM, GKE and invalid mode. No cloud credentials, remote plan, apply, registry push, or paid infrastructure were used. The optional state module is outside the sandbox root.
+
+Helm lint and kubectl kustomize succeeded. The Argo CD manifests were rendered only. No GitOps controller or Jenkins agent was installed. The CI shell passed Bash syntax checking and its merged Compose configuration parsed. The initial Windows deployment failed with a /dev/stdin path error before creating the Secret. Passing JSON to kubectl over standard input fixed it.
