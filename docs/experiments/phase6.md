@@ -62,3 +62,15 @@ Go 1.26.12 passed go test and go vet with the nomsgpack build tag and go mod ver
 Terraform 1.14.7 initialized locally with the signed Google 7.10.0 provider and backend disabled. Validation passed. All four mock plans passed for foundation, VM, GKE and invalid mode. No cloud credentials, remote plan, apply, registry push, or paid infrastructure were used. The optional state module is outside the sandbox root.
 
 Helm lint and kubectl kustomize succeeded. The Argo CD manifests were rendered only. No GitOps controller or Jenkins agent was installed. The CI shell passed Bash syntax checking and its merged Compose configuration parsed. The initial Windows deployment failed with a /dev/stdin path error before creating the Secret. Passing JSON to kubectl over standard input fixed it.
+
+## Jenkins pipeline follow-up (2026-12-31)
+
+The Jenkins pipeline itself was not run: this host has no Jenkins controller or Jenkins environment, Java, Terraform, or Trivy, and it is Windows rather than the pipeline's trusted `ledgergrid-linux` agent. The integration stage was not run against the laptop's shared Docker engine; the runbook requires a disposable Linux agent for `scripts/ci-proof.sh`.
+
+The safe local stages were checked independently:
+
+- Go 1.26.12: `go mod verify`, `go vet -tags nomsgpack ./...`, and `go test -tags nomsgpack ./...` passed.
+- Console: `npm ci` in the working tree stopped with `EPERM` unlinking the existing Lightning CSS native module. In a clean scratch copy of `web`, `npm ci` installed 41 packages, reported zero audit findings, and `npm run build` passed with Vite 8.4.6.
+- Helm 3.14 lint passed (one chart, zero failures), and `kubectl kustomize deploy/argocd` rendered successfully.
+
+These are local stage checks, not a Jenkins build. The full pipeline, disposable PostgreSQL/Kafka proof, Terraform stage, secret scan, and patched multi-stage Docker build remain unverified.
