@@ -160,7 +160,7 @@ These are individual local trials on a shared Windows workstation. The [experime
 | Database unavailable | Intake returned `503`. Retrying the same command after restart succeeded. | [Interruption report](docs/experiments/interruptions.md) |
 | k6 acquisition ramp | 299 applied, zero HTTP failures, p50 75 ms, p95 123 ms, p99 129 ms | [k6 output](docs/experiments/k6.txt) |
 
-The k6 run measured acquisition only. It does not establish repayment throughput or a sustained service objective. Recovery timings exclude the restart command duration and include polling.
+The separate [synthetic INR repayment run](docs/experiments/repayments.md) closed 120 loans in 120 iterations after a Kafka routing repair. The initial run dropped nine iterations. Recovery timings exclude the restart command duration and include polling.
 
 ### Run the tests
 
