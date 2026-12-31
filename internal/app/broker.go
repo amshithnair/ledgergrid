@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"github.com/jackc/pgx/v5"
@@ -33,6 +34,29 @@ SELECT id,topic,claim.attempts,payload,payload_hash FROM claim JOIN commands USI
 	_, err = a.DB.Exec(c, "UPDATE outbox SET published_at=clock_timestamp() WHERE id=$1 AND attempts=$2", m.Delivery, attempt)
 	return err
 }
+func (a App) consume(c context.Context, r *kgo.Record) error {
+	var m Message
+	reason := "INVALID_JSON"
+	if json.Unmarshal(r.Value, &m) == nil {
+		if m.Delivery > 0 && m.Event.Valid() && m.Hash == hash(m.Event) {
+			return a.Process(c, m)
+		}
+		reason = "INVALID_ENVELOPE"
+	}
+	sum := sha256.Sum256(r.Value)
+	// Never persist untrusted record bytes or attribute them to a command.
+	_, err := a.DB.Exec(c, `WITH saved AS (
+		INSERT INTO broker_quarantine(topic,partition_id,record_offset,value_sha256,reason)
+		VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING *)
+		SELECT append_audit('worker','QUARANTINED',NULL,
+			concat(topic,':',partition_id,':',record_offset,':',reason,':',encode(value_sha256,'hex')))
+		FROM saved`, r.Topic, r.Partition, r.Offset, sum[:], reason)
+	if err == nil {
+		slog.Warn("quarantined", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset, "reason", reason)
+	}
+	return err
+}
+
 func (a App) Run(c context.Context, k *kgo.Client, worker bool) {
 	for c.Err() == nil {
 		if !worker {
@@ -51,17 +75,13 @@ func (a App) Run(c context.Context, k *kgo.Client, worker bool) {
 			time.Sleep(time.Second)
 		}
 		for _, r := range f.Records() {
-			var m Message
 			for c.Err() == nil {
-				err := json.Unmarshal(r.Value, &m)
-				if err == nil {
-					err = a.Process(c, m)
-				}
+				err := a.consume(c, r)
 				if err == nil {
 					err = k.CommitRecords(c, r)
 				}
 				if err == nil {
-					slog.Info("durable", "event_id", m.Event.ID)
+					slog.Info("durable", "topic", r.Topic, "partition", r.Partition, "offset", r.Offset)
 					break
 				}
 				slog.Error("offset held", "error", err, "offset", r.Offset)

@@ -141,6 +141,27 @@ func TestProof(t *testing.T) {
 		t.Fatal("no republish")
 	}
 	must(k.CommitRecords(ctx, duplicate))
+	for _, body := range []string{"{", "{}"} {
+		must(k.ProduceSync(ctx, &kgo.Record{Topic: topic, Key: duplicate.Key, Value: []byte(body)}).FirstErr())
+		f := k.PollRecords(ctx, 1)
+		must(f.Err())
+		if len(f.Records()) != 1 || string(f.Records()[0].Value) != body {
+			t.Fatal("missing malformed delivery")
+		}
+		record := f.Records()[0]
+		must(a.consume(ctx, record))
+		must(a.consume(ctx, record))
+		must(k.CommitRecords(ctx, record))
+	}
+	var quarantined, audited int
+	must(db.QueryRow(c, `SELECT (SELECT count(*) FROM broker_quarantine WHERE topic=$1),
+		(SELECT count(*) FROM audit_events WHERE body->>'action'='QUARANTINED'
+		AND starts_with(body->>'detail',$1 || ':'))`, topic).Scan(&quarantined, &audited))
+	if quarantined != 2 || audited != 2 {
+		t.Fatalf("quarantine rows=%d audits=%d", quarantined, audited)
+	}
+	must(k.ProduceSync(ctx, &kgo.Record{Topic: topic, Key: duplicate.Key, Value: duplicate.Value}).FirstErr())
+	must(k.CommitRecords(ctx, consume()))
 	check(0, 3)
 	t.Logf("topic %s offsets %d %d %d", topic, first.Offset, again.Offset, duplicate.Offset)
 	// Alter only our synthetic proof row on the disposable testdb.
