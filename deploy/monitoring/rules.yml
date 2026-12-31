@@ -1,6 +1,16 @@
 groups:
   - name: ledgergrid
     rules:
+      - alert: KafkaLagUnavailable
+        expr: ledgergrid_kafka_lag_available == 0
+        for: 2m
+        annotations:
+          summary: Check Kafka group metadata, broker connectivity and topic offsets
+      - alert: KafkaConsumerBehind
+        expr: ledgergrid_kafka_lag_records > 100
+        for: 2m
+        annotations:
+          summary: Check worker capacity and held offsets before scaling
       - alert: StalledOutbox
         expr: ledgergrid_oldest_due_seconds > 60
         for: 30s

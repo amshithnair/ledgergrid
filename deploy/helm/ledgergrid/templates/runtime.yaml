@@ -54,12 +54,16 @@ spec:
             - {name: metrics, containerPort: 9090}
             {{- end }}
           env:
+            {{- with $cfg.otlpEndpoint }}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
+            {{- end }}
             - {name: PGHOST, value: {{ $cfg.database.host | quote }}}
             - {name: PGDATABASE, value: {{ $cfg.database.name | quote }}}
             - {name: PGUSER, value: {{ $cfg.database.user | quote }}}
             - {name: BROKER, value: {{ $cfg.broker | quote }}}
             {{- $keys := list "PGPASSWORD" }}
             {{- if eq $role "api" }}
+            - {name: REQUIRE_NAMED_OPERATORS, value: {{ $cfg.requireNamedOperators | default false | quote }}}
             - name: OPERATOR_ACCOUNTS
               valueFrom:
                 secretKeyRef:

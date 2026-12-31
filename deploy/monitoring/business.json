@@ -9,6 +9,22 @@
   },
   "panels": [
     {
+      "id": 7,
+      "title": "Kafka · unprocessed records",
+      "type": "timeseries",
+      "gridPos": {"x": 0, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "ledgergrid"},
+      "targets": [{"refId": "A", "expr": "ledgergrid_kafka_lag_records"}]
+    },
+    {
+      "id": 8,
+      "title": "Kafka · offset query available",
+      "type": "stat",
+      "gridPos": {"x": 12, "y": 24, "w": 12, "h": 8},
+      "datasource": {"type": "prometheus", "uid": "ledgergrid"},
+      "targets": [{"refId": "A", "expr": "ledgergrid_kafka_lag_available"}]
+    },
+    {
       "id": 1,
       "title": "60s completion fraction",
       "type": "timeseries",

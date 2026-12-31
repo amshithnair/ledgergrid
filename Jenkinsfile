@@ -41,6 +41,9 @@ pipeline {
           set -eu
           helm lint deploy/helm/ledgergrid
           helm template lg deploy/helm/ledgergrid > .local/reports/helm.yaml
+          awk '/^          [a-zA-Z]+:/ {section=$1}
+               /name: REQUIRE_NAMED_OPERATORS/ {if(section!="env:") exit 1; found++}
+               END {if(found!=1) exit 1}' .local/reports/helm.yaml
           kubectl kustomize deploy/argocd > .local/reports/gitops.yaml
           cd deploy/terraform/gcp
           terraform fmt -recursive -check

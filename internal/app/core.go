@@ -35,7 +35,7 @@ func (a App) Accept(c context.Context, e domain.Event, key string) error {
 			}
 			return nil
 		}
-		if _, err = t.Exec(c, "INSERT INTO outbox(event_id) VALUES($1)", e.ID); err != nil {
+		if _, err = t.Exec(c, "INSERT INTO outbox(event_id,traceparent) VALUES($1,$2)", e.ID, traceParent(c)); err != nil {
 			return err
 		}
 		_, err = t.Exec(c, "SELECT append_audit('writer','ACCEPTED',$1,$2)", e.ID, h)
@@ -73,9 +73,9 @@ func (a App) Process(c context.Context, m Message) error {
 			if out == "RETRY" {
 				if attempts >= 4 {
 					out = "DLQ"
-					err = exec("INSERT INTO outbox(event_id,topic) VALUES($1,'ledgergrid.dlq.v1')", e.ID)
+					err = exec("INSERT INTO outbox(event_id,topic,traceparent) VALUES($1,'ledgergrid.dlq.v1',$2)", e.ID, traceParent(c))
 				} else {
-					err = exec("INSERT INTO outbox(event_id,due) VALUES($1,clock_timestamp()+(power(2,$2::int)+random()*0.25)*interval '1 second')", e.ID, attempts)
+					err = exec("INSERT INTO outbox(event_id,due,traceparent) VALUES($1,clock_timestamp()+(power(2,$2::int)+random()*0.25)*interval '1 second',$3)", e.ID, attempts, traceParent(c))
 				}
 			} else {
 				err = exec("INSERT INTO processed_events(event_id,outcome) VALUES($1,$2)", e.ID, out)

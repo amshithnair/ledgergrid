@@ -225,7 +225,7 @@ The [local deployment guide](docs/runbooks/platform.md) covers the dedicated kin
 | Task | Implementation | Verification |
 | --- | --- | --- |
 | Release and rollback | [Helm chart](deploy/helm/ledgergrid) and [kind script](scripts/kind.ps1) | [Four local release revisions](docs/experiments/phase6.md) |
-| Recovery | [Disposable restore](scripts/restore-proof.mjs) and [PITR design](docs/runbooks/recovery.md) | Matched 12 table fingerprints and verified the snapshot boundary |
+| Recovery | [Disposable restore](scripts/restore-proof.mjs) and [WAL recovery drill](docs/runbooks/recovery.md) | Matched 13 table fingerprints and verified a named recovery point |
 | Delivery pipeline | [Jenkinsfile](Jenkinsfile) and [manual Argo CD sync](deploy/argocd) | Argo CD synced locally and the managed API passed its smoke test. [Evidence](docs/experiments/phase6.md) |
 | Cloud sandbox | [Terraform modules and cost assumptions](deploy/terraform/gcp/README.md) | Validated locally with mock plans, no resources provisioned |
 
@@ -233,6 +233,6 @@ The [local deployment guide](docs/runbooks/platform.md) covers the dedicated kin
 
 - [Product requirements](docs/PRD.md) and [technical design](docs/TRD.md) describe the intended scope.
 - [Architecture](docs/adr/001-architecture.md), [transactional integrity](docs/adr/002-integrity.md), and [Temporal](docs/adr/003-temporal.md) explain the implementation choices.
-- [Implementation checklist](docs/checklist.md) distinguishes verified features from remaining work, including distributed tracing, direct Kafka lag metrics, and controller-based delivery.
+- [Implementation checklist](docs/checklist.md) distinguishes verified features from remaining work, including offsite recovery and external alert delivery.
 
 The lab uses a single broker, a single database, and an unauthenticated Temporal development server. Internal connections assume a trusted Docker network. Do not expose the lab publicly.

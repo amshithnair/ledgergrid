@@ -7,6 +7,7 @@ import (
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel/trace"
 	"log/slog"
 	"time"
 )
@@ -14,12 +15,13 @@ import (
 func (a App) Publish(c context.Context, k *kgo.Client) error {
 	var m Message
 	var topic string
+	var parent string
 	var attempt int
 	err := a.DB.QueryRow(c, `WITH claim AS (
 UPDATE outbox SET attempts=attempts+1,lease_until=clock_timestamp()+interval '15 seconds'
 WHERE id=(SELECT id FROM outbox WHERE published_at IS NULL AND due<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED)
 RETURNING *)
-SELECT id,topic,claim.attempts,payload,payload_hash FROM claim JOIN commands USING(event_id)`).Scan(&m.Delivery, &topic, &attempt, &m.Event, &m.Hash)
+SELECT id,topic,claim.attempts,payload,payload_hash,coalesce(traceparent,'') FROM claim JOIN commands USING(event_id)`).Scan(&m.Delivery, &topic, &attempt, &m.Event, &m.Hash, &parent)
 	if err != nil {
 		return err
 	}
@@ -27,7 +29,13 @@ SELECT id,topic,claim.attempts,payload,payload_hash FROM claim JOIN commands USI
 	if err != nil {
 		return err
 	}
-	err = k.ProduceSync(c, &kgo.Record{Topic: topic, Key: []byte(m.Event.Loan.String()), Value: b}).FirstErr()
+	c, span := messageSpan(c, parent, "outbox.publish", trace.SpanKindProducer)
+	defer span.End()
+	record := &kgo.Record{Topic: topic, Key: []byte(m.Event.Loan.String()), Value: b}
+	if p := traceParent(c); p != "" {
+		record.Headers = []kgo.RecordHeader{{Key: "traceparent", Value: []byte(p)}}
+	}
+	err = k.ProduceSync(c, record).FirstErr()
 	if err != nil {
 		return err
 	}
@@ -35,6 +43,15 @@ SELECT id,topic,claim.attempts,payload,payload_hash FROM claim JOIN commands USI
 	return err
 }
 func (a App) consume(c context.Context, r *kgo.Record) error {
+	var parent string
+	for _, h := range r.Headers {
+		if h.Key == "traceparent" {
+			parent = string(h.Value)
+			break
+		}
+	}
+	c, span := messageSpan(c, parent, "command.consume", trace.SpanKindConsumer)
+	defer span.End()
 	var m Message
 	reason := "INVALID_JSON"
 	if json.Unmarshal(r.Value, &m) == nil {

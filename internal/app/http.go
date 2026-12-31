@@ -46,6 +46,13 @@ func (a App) Routes(r *gin.Engine) {
 		}
 	}
 	actors := map[string]string{}
+	requireNamed := os.Getenv("REQUIRE_NAMED_OPERATORS")
+	if requireNamed != "" && requireNamed != "true" && requireNamed != "false" {
+		panic("invalid REQUIRE_NAMED_OPERATORS")
+	}
+	if requireNamed == "true" && len(operators) == 0 {
+		panic("named operator accounts required")
+	}
 	for _, role := range []string{"WRITER", "VIEWER", "OPERATOR"} {
 		token := os.Getenv(role + "_TOKEN")
 		if role == "OPERATOR" {
@@ -53,7 +60,8 @@ func (a App) Routes(r *gin.Engine) {
 				operators["shared-lab"] = token
 			}
 			for name, credential := range operators {
-				if !domain.Identifier.MatchString(name) || len(credential) < 32 || tokens[credential] != "" {
+				if !domain.Identifier.MatchString(name) || len(credential) < 32 || tokens[credential] != "" ||
+					requireNamed == "true" && (name == "shared-lab" || credential == token) {
 					panic("invalid or duplicate operator credential")
 				}
 				tokens[credential] = role
@@ -66,10 +74,14 @@ func (a App) Routes(r *gin.Engine) {
 		}
 		tokens[token] = role
 	}
-	v := r.Group("/api/v1", func(g *gin.Context) {
+	v := r.Group("/api/v1", traceRequest, func(g *gin.Context) {
 		id := uuid.NewString()
 		g.Set("id", id)
 		g.Header("X-Request-ID", id)
+		if len(g.Request.Header.Values("Authorization")) != 1 {
+			fail(g, 401, "AUTH_REQUIRED")
+			return
+		}
 		for token, role := range tokens {
 			if subtle.ConstantTimeCompare([]byte(g.GetHeader("Authorization")), []byte("Bearer "+token)) == 1 {
 				g.Set("role", role)
@@ -119,7 +131,7 @@ func (a App) Routes(r *gin.Engine) {
 			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason,request_id,actor) VALUES($1,$2,$3,$4)", id, b.Reason, requestID, actor); err != nil {
 				return err
 			}
-			if _, err = t.Exec(c, "INSERT INTO outbox(event_id) VALUES($1)", id); err != nil {
+			if _, err = t.Exec(c, "INSERT INTO outbox(event_id,traceparent) VALUES($1,$2)", id, traceParent(c)); err != nil {
 				return err
 			}
 			_, err = t.Exec(c, "SELECT append_audit($1,'REPLAY',$2,$3)", actor, id, b.Reason+"; request_id="+requestID.String())

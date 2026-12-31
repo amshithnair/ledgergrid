@@ -148,7 +148,7 @@ Metric examples:
 - ledgergrid_retries_total{reason_class}, ledgergrid_replays_total{outcome}
 - ledgergrid_journal_invariant_violations_total (target always zero)
 
-Use bounded labels, structured logs with request/event/trace IDs and redaction. The current implementation has request IDs but does not yet propagate OpenTelemetry trace context or measure consumer-group lag directly from Kafka offsets. Track SLO via cohort of valid accepted commands due within 60s; measure completions on deadline, not just successful requests. Dashboard: event throughput, success and latency, backlog age, exceptions, last verified audit, retry/dead-letter count, experimental incident timeline. Grafana provisioning checked in. Alerts for stalled outbox, aged pending, reconciliation mismatch, DLQ growth, invariant failure; actionable runbooks. Never invent metrics or label fixtures as production.
+Use bounded labels, structured logs with request/event/trace IDs and redaction. The API, publisher and worker propagate W3C trace context. The API queries Kafka group offsets for lag. Track SLO via cohort of valid accepted commands due within 60s; measure completions on deadline, not just successful requests. Dashboard: event throughput, success and latency, backlog age, exceptions, last verified audit, retry/dead-letter count, experimental incident timeline. Grafana provisioning checked in. Alerts for stalled outbox, aged pending, reconciliation mismatch, DLQ growth, invariant failure; actionable runbooks. Never invent metrics or label fixtures as production.
 
 ## 9. Repo layout
 ```
