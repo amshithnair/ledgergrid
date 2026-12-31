@@ -1,0 +1,6 @@
+# Enable only after approval and independent bucket bootstrap.
+terraform {
+  backend "gcs" {
+    prefix = "ledgergrid/sandbox"
+  }
+}
