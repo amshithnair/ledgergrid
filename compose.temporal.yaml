@@ -1,6 +1,6 @@
 services:
   temporal:
-    image: temporalio/temporal:1.4.1
+    image: temporalio/temporal:1.4.1@sha256:9844298258519ebece82b3253f1ee1fc4eb8d87b7abcc264cfb676be342c74a5
     command: ["server","start-dev","--headless","--ip","0.0.0.0","--db-filename","/tmp/lab.db"]
     ports: ["127.0.0.1:17233:7233"]
     volumes: [history:/tmp]
@@ -9,7 +9,7 @@ services:
       interval: 5s
       retries: 20
   temporal-ui:
-    image: temporalio/ui:2.61.0
+    image: temporalio/ui:2.61.0@sha256:182cf87609221e4629beb63e81642c04933b4527681f2ac0a669188e4cd2901a
     environment:
       TEMPORAL_ADDRESS: temporal:7233
     ports: ["127.0.0.1:18233:8080"]
@@ -17,4 +17,3 @@ services:
       temporal: {condition: service_healthy}
 volumes:
   history:
-

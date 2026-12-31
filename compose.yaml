@@ -2,6 +2,9 @@ name: ledgergrid-lab
 x-service: &service
   build: .
   image: ledgergrid-local:0.1.0
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
   environment: &env
     PGHOST: db
     PGDATABASE: ledgergrid
@@ -17,7 +20,7 @@ x-service: &service
     retries: 20
 services:
   db:
-    image: postgres:16.13-alpine
+    image: postgres:16.13-alpine@sha256:4e6e670bb069649261c9c18031f0aded7bb249a5b6664ddec29c013a89310d50
     environment:
       POSTGRES_DB: ledgergrid
       POSTGRES_PASSWORD: ${DB_PASSWORD:?}
@@ -27,7 +30,7 @@ services:
       interval: 3s
       retries: 20
   kafka:
-    image: apache/kafka:4.2.0
+    image: apache/kafka:4.2.0@sha256:9516fb7634bad307d17c33b589fde9023003b0cb761374f500002b980a3149b9
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
