@@ -7,12 +7,24 @@ const seed=process.argv.slice(2).find(x=>!x.startsWith('--'))||randomUUID()
 const id=x=>createHash('sha256').update(seed+x).digest('hex').slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5')
 const loan_id=id('loan'),source='lab-'+loan_id
 console.log({seed,loan_id})
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function validateSchema(schema,value,location){
  if(schema.$ref)return validateSchema(schemaRef(schema.$ref),value,location)
  const types=Array.isArray(schema.type)?schema.type:schema.type?[schema.type]:[]
  const matches=type=>type==='null'?value===null:type==='object'?value!==null&&typeof value==='object'&&!Array.isArray(value):type==='array'?Array.isArray(value):type==='integer'?typeof value==='number'&&Number.isInteger(value):type==='number'?typeof value==='number':type==='boolean'?typeof value==='boolean':typeof value==='string'
  assert(types.length===0||types.some(matches),`${location} has an invalid type`)
  if(schema.enum)assert(schema.enum.includes(value),`${location} is not in its enum`)
+ if(typeof value==='string'){
+  if(schema.format==='uuid')assert.match(value,uuid,location)
+  if(schema.format==='date-time')assert(Number.isFinite(Date.parse(value)),location)
+  if(schema.pattern)assert.match(value,new RegExp(schema.pattern),location)
+  const length=[...value].length
+  assert(length>=(schema.minLength??0)&&length<=(schema.maxLength??Infinity),location)
+ }
+ if(typeof value==='number'){
+  assert(value>=(schema.minimum??-Infinity)&&value<=(schema.maximum??Infinity),location)
+  if(schema.format==='int64')assert(Number.isSafeInteger(value),location+' loses integer precision')
+ }
  if(Object.hasOwn(schema,'const'))assert.equal(value,schema.const,`${location} has an unexpected constant`)
  if(value&&typeof value==='object'&&!Array.isArray(value)){
   for(const key of schema.required||[])assert(Object.hasOwn(value,key),`${location}.${key} is required`)
@@ -20,6 +32,7 @@ function validateSchema(schema,value,location){
   for(const [key,child] of Object.entries(schema.properties||{}))if(Object.hasOwn(value,key))validateSchema(child,value[key],`${location}.${key}`)
  }
  if(Array.isArray(value)){
+  if(schema.minItems!==undefined)assert(value.length>=schema.minItems,location)
   if(schema.maxItems!==undefined)assert(value.length<=schema.maxItems,`${location} exceeds maxItems`)
   for(let index=0;index<value.length;index++)validateSchema(schema.items||{},value[index],`${location}[${index}]`)
  }
@@ -46,7 +59,9 @@ async function api(path,body,code=body?202:200,role='WRITER'){
  const r=await fetch('http://127.0.0.1:'+port+'/api/v1/'+path,{method:body?'POST':'GET',body:JSON.stringify(body),redirect:'error',headers:{Authorization:'Bearer '+env[role+'_TOKEN'],'Content-Type':'application/json','Idempotency-Key':body?.event_id||'none'}})
  const data=await r.json()
  assert.equal(r.status,code,JSON.stringify(data))
- assert.match(r.headers.get('x-request-id')||'',/^[0-9a-f-]{36}$/i)
+ const requestID=r.headers.get('x-request-id')||''
+ assert.match(requestID,uuid)
+ if(code>=400)assert.equal(data.request_id,requestID)
  validateSchema(responseSchema(body?'post':'get',path,code),data,path)
  return data
 }

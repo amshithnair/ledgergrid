@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"unicode/utf8"
 )
 
 func fail(g *gin.Context, n int, code string) {
@@ -79,7 +80,7 @@ func (a App) Routes(r *gin.Engine) {
 			Reason string `json:"reason"`
 		}
 		id, err := uuid.Parse(g.Param("id"))
-		if err != nil || !decode(g, &b) || strings.TrimSpace(b.Reason) == "" || len(b.Reason) > 256 {
+		if err != nil || !decode(g, &b) || strings.TrimSpace(b.Reason) == "" || utf8.RuneCountInString(b.Reason) > 256 {
 			fail(g, 422, "INVALID_REPLAY")
 			return
 		}

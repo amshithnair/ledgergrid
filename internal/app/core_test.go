@@ -202,6 +202,17 @@ func TestProof(t *testing.T) {
 		}
 	}
 	replayable := makeMsg("REPAYMENT_POSTED", "replay", 1)
+	for length, want := range map[int]int{256: 409, 257: 422} {
+		body := `{"reason":"` + strings.Repeat("₹", length) + `"}`
+		req := httptest.NewRequest("POST", "/api/v1/events/"+replayable.Event.ID.String()+"/replay", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+os.Getenv("OPERATOR_TOKEN"))
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		r.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Fatalf("reason length %d returned %d", length, res.Code)
+		}
+	}
 	_, err = db.Exec(c, "UPDATE commands SET status='DLQ',reason='PREDECESSOR' WHERE event_id=$1", replayable.Event.ID)
 	must(err)
 	for _, role := range []string{"VIEWER", "WRITER"} {
