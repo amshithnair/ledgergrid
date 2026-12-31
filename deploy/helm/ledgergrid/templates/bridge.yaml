@@ -1,0 +1,30 @@
+{{- range $name, $ip := .Values.bridge }}
+{{- if not (has $name (list "db" "kafka")) }}{{ fail "Unknown lab dependency" }}{{ end }}
+{{- $port := ternary 5432 9092 (eq $name "db") }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  ports:
+    - name: tcp
+      port: {{ $port }}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: {{ $name }}-lab
+  labels:
+    kubernetes.io/service-name: {{ $name }}
+    endpointslice.kubernetes.io/managed-by: ledgergrid.local
+addressType: IPv4
+ports:
+  - name: tcp
+    protocol: TCP
+    port: {{ $port }}
+endpoints:
+  - addresses: [{{ $ip | quote }}]
+    conditions:
+      ready: true
+{{- end }}

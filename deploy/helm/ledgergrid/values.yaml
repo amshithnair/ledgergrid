@@ -1,0 +1,21 @@
+image:
+  repository: ledgergrid-local
+  tag: phase6-a
+  digest: ""
+  pullPolicy: Never
+secret: ledgergrid-runtime
+database:
+  host: db
+  name: ledgergrid
+  user: lg_runtime
+broker: kafka:9092
+# Only for the kind bridge to an existing, migrated Compose lab.
+bridge: {}
+revision: "1"
+resources:
+  requests:
+    cpu: 25m
+    memory: 32Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
