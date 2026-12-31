@@ -13,6 +13,8 @@ Expect 503 on writes. Stop submitting load. Inspect database logs, disk and read
 ## DLQ
 Inspect event reason, expected version and predecessors. After applying the missing predecessor use an operator token and give a reason. Verify generation, terminal state, one business operation and audit. Never replay permanent rejections or delete deduplication records.
 
+Every API response includes `X-Request-ID`. The replay transaction stores that UUID in `replay_requests.request_id` and appends it with the operator reason to the audit detail. Use the response header to correlate a replay attempt with its durable request and audit record. The audit actor is the `operator` role: the local bearer token model does not identify an individual human.
+
 ## Malformed Kafka records
 
 Apply migration 003 before upgrading workers and metrics endpoints. Check the latest entries with
