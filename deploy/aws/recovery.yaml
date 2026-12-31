@@ -1,0 +1,92 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Daily RDS backups, secondary Region copies and operations notifications
+Parameters:
+  DatabaseArn: {Type: String}
+  BackupRoleArn: {Type: String}
+  DestinationVaultArn: {Type: String}
+  NotificationEmail: {Type: String}
+  ClusterName: {Type: String}
+Resources:
+  Vault:
+    Type: AWS::Backup::BackupVault
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BackupVaultName: !Sub '${AWS::StackName}-vault'
+  Plan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: !Sub '${AWS::StackName}-daily'
+        BackupPlanRule:
+          - RuleName: Daily
+            TargetBackupVault: !Ref Vault
+            ScheduleExpression: cron(0 4 * * ? *)
+            StartWindowMinutes: 90
+            Lifecycle: {DeleteAfterDays: 35}
+            CopyActions:
+              - DestinationBackupVaultArn: !Ref DestinationVaultArn
+                Lifecycle: {DeleteAfterDays: 35}
+  Selection:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref Plan
+      BackupSelection:
+        SelectionName: LedgergridDatabase
+        IamRoleArn: !Ref BackupRoleArn
+        Resources: [!Ref DatabaseArn]
+  Alerts:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref NotificationEmail
+  FailureRule:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.backup]
+        detail-type: [Backup Job State Change, Copy Job State Change]
+        detail:
+          state: [FAILED, ABORTED, EXPIRED, PARTIAL]
+      Targets:
+        - Id: Operations
+          Arn: !Ref Alerts
+  AlertPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alerts]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sns:Publish
+            Principal: {Service: events.amazonaws.com}
+            Resource: !Ref Alerts
+          - Effect: Allow
+            Action: sns:Publish
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Resource: !Ref Alerts
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+  KafkaBehind:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      Namespace: AWS/Kafka
+      MetricName: SumOffsetLag
+      Dimensions:
+        - {Name: Cluster Name, Value: !Ref ClusterName}
+        - {Name: Consumer Group, Value: ledgergrid-v1}
+        - {Name: Topic, Value: ledgergrid.commands.v1}
+      Period: 60
+      Statistic: Maximum
+      EvaluationPeriods: 5
+      Threshold: 100
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alerts]
+      OKActions: [!Ref Alerts]
+Outputs:
+  AlertsArn: {Value: !Ref Alerts}
+  PlanId: {Value: !Ref Plan}
