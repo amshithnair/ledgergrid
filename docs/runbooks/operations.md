@@ -11,7 +11,11 @@ Check Kafka logs, KRaft listener and volume capacity. Restore the same broker wi
 Expect 503 on writes. Stop submitting load. Inspect database logs, disk and readiness. Restore connectivity to the existing volume. Retry uncertain receipts with identical body and key. Check command and journal counts before resuming.
 
 ## DLQ
+
+Compose reads OPERATOR_ACCOUNTS from its environment. Helm reads the optional key of the same name from the runtime Secret for the API only. Keep the legacy token configured for compatibility with older deployments. Use separate credentials for named accounts. Restart the API after any credential change.
 Inspect event reason, expected version and predecessors. After applying the missing predecessor use an operator token and give a reason. Verify generation, terminal state, one business operation and audit. Never replay permanent rejections or delete deduplication records.
+
+Set OPERATOR_ACCOUNTS on the API from a secret containing a JSON object mapping unique synthetic account names to distinct bearer credentials of at least 32 characters. Named accounts replace OPERATOR_TOKEN when configured. Without this setting the legacy token is attributed to operator:shared-lab. Apply migrations 004 and 005 first. Match X-Request-ID to replay_requests.request_id and compare replay_requests.actor with the audit actor. Earlier rows may have null attribution. Account names identify credentials and must never contain personal data.
 
 ## Malformed Kafka records
 

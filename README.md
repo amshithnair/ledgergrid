@@ -169,12 +169,13 @@ With the core running, execute these commands from the repository root.
 ```sh
 go test ./...
 go vet ./...
+node scripts/check-openapi.mjs
 docker compose -f compose.yaml -f compose.test.yaml run --build --rm proof
 ```
 
 The proof suite runs Go race detection against a separate temporary PostgreSQL database and a unique Kafka topic. It exercises rollback, concurrent repayments, lease recovery, redelivery, and audit tampering. Run one proof at a time.
 
-For the console, run `npm run build` and `node check.mjs` from `web/` after installing dependencies and generating smoke data. The browser check uses installed Edge by default. Set `BROWSER_CHANNEL=chrome` to use installed Chrome.
+The smoke client also validates each exercised HTTP response against its OpenAPI schema and checks the `X-Request-ID` header. Run `node scripts/smoke.mjs` with the local lab running. For the console, run `npm run build` and `node check.mjs` from `web/` after installing dependencies and generating smoke data. The browser check uses installed Edge by default. Set `BROWSER_CHANNEL=chrome` to use installed Chrome.
 
 ### Interrupt one service
 

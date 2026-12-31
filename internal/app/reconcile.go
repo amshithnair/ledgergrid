@@ -58,7 +58,7 @@ func (a App) importBatch(g *gin.Context) {
 			}
 			return conflict
 		}
-		_, err = t.Exec(c, "SELECT append_audit('operator','IMPORT',NULL,$1)", b.ID.String()+"/"+hash(b))
+		_, err = t.Exec(c, "SELECT append_audit($1,'IMPORT',NULL,$2)", g.GetString("actor"), b.ID.String()+"/"+hash(b))
 		return err
 	})
 	result(g, err, gin.H{"batch_id": b.ID})
@@ -111,7 +111,7 @@ SELECT $2,batch_id,(SELECT count(*) FROM diff WHERE category IS NULL),coalesce((
 				}
 				return nil
 			}
-			_, err = t.Exec(c, "SELECT append_audit('operator','RUN',NULL,$1)", id.String())
+			_, err = t.Exec(c, "SELECT append_audit($1,'RUN',NULL,$2)", g.GetString("actor"), id.String())
 			return err
 		})
 		var pe *pgconn.PgError
