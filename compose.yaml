@@ -1,7 +1,7 @@
 name: ledgergrid-lab
 x-service: &service
   build: .
-  image: ledgergrid-local:0.1.0
+  image: ledgergrid-local:0.2.0
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]

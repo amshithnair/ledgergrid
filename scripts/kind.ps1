@@ -1,6 +1,6 @@
 # Run from the repository root with PowerShell 7.3+.
 param([ValidateSet('deploy','rollback-test','status')][string]$Action='deploy',
-      [ValidatePattern('^[a-z0-9][a-z0-9.-]+$')][string]$Tag='phase6-a')
+      [ValidatePattern('^[a-z0-9][a-z0-9.-]+$')][string]$Tag='0.2.0')
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
 $cluster='ledgergrid-phase6'

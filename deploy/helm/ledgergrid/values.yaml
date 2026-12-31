@@ -1,6 +1,6 @@
 image:
   repository: ledgergrid-local
-  tag: phase6-a
+  tag: 0.2.0
   digest: ""
   pullPolicy: Never
 secret: ledgergrid-runtime
