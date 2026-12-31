@@ -13,6 +13,23 @@ Windows amd64, Docker Desktop Linux engine, isolated single-node kind 0.32.0 clu
 
 Each trial returned HTTP 200 readiness and CLOSED with six balanced legs, three expected matches, zero clean exceptions, and four intentionally seeded categories. All three deployments reported successful rollout. Revision 3 restored the image tags and pod template revision. This was a planned rollback, not an automatic rollback after a failed production deployment. Revision 4 superseded the older builds.
 
+## Smoke test with only the Kubernetes application tier running
+
+The API, publisher and worker each had one Ready replica in kind. The three corresponding Compose services were stopped for the test. PostgreSQL and Kafka stayed running and healthy in Compose.
+
+Ran `pwsh -NoProfile -File scripts/kind-smoke.ps1` through a loopback port forward to the Kubernetes API. The synthetic seed was `91d3fa07-df75-466e-b0bb-e3ccf7788bf3` and the loan ID was `882a00d1-adce-cf13-9b5c-9eeda5abcef4`.
+
+| Check | Observed result |
+| --- | --- |
+| Kubernetes API readiness | HTTP 200 |
+| Kafka processing | Kubernetes worker logged seven durable outcomes |
+| Loan and journal | `CLOSED` with six balanced journal legs |
+| Clean manifest | Three matches and zero exceptions |
+| Deliberately incorrect manifest | `AMOUNT`, `CURRENCY`, `MISSING`, `UNEXPECTED` |
+| Audit chain | Valid through sequence 828 |
+
+After the smoke test, all three Compose application services restarted and reported healthy. The Compose API readiness endpoint returned HTTP 200.
+
 ## Build and scan
 
 The initial multi-stage builds used Go 1.26.5. Trivy 0.69.3 flagged HIGH or CRITICAL findings in that standard library. The replacement build pinned Go 1.26.12 and its official builder manifest. Local disk pressure prevented rebuilding a full additional Docker builder layer. We compiled the Linux amd64 static binary on D: with the verified Go 1.26.12 toolchain, using the Dockerfile's nomsgpack, trimpath, buildvcs and stripping settings. We packaged the binary and migrations into the same non-root scratch layout, and deployed that exact local image to both tiers.
