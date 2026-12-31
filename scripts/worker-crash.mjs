@@ -16,7 +16,7 @@ const dc=(...args)=>docker('compose','-p',project,'-f','compose.yaml','-f','comp
 const sql=q=>dc('exec','-T','db','psql','-U','postgres','-d','ledgergrid','-Atc',q)
 console.log({project,image})
 try{
- dc('up','-d','--no-build','--pull','never','--wait','--scale','worker=2','api','publisher','worker')
+ dc('up','-d','--no-build','--pull','never','--wait','--scale','worker=2','kafka','api','publisher','worker')
  const load=dc('run','-d','--no-deps','load').split(/\s+/).at(-1)
  assert.match(load,/^[0-9a-f]{64}$/)
  for(const threshold of [30,160,300]){
