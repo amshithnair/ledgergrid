@@ -33,3 +33,11 @@ Pause lab writers and workers. Preserve an independent copy of database and logs
 
 ## Reconciliation
 Retrieve the immutable run and source manifest. Check pending commands and compare scoped references, type, currency, loan and amount. Resolve eligible predecessor failures. Rerun the batch and preserve both IDs. An incorrect manifest requires a new batch.
+
+## Observability and access
+
+Set OTEL_EXPORTER_OTLP_ENDPOINT in Compose or otlpEndpoint in Helm to a reachable OTLP HTTP collector base URL. Export is disabled when unset. Apply migration 006 before enabling the new binaries. Verify an accepted event produces an API span, an outbox.publish span and a command.consume span on one trace. Only traceparent crosses the database and broker boundary.
+
+The API reports ledgergrid_kafka_lag_records for ledgergrid-v1 on ledgergrid.commands.v1. A missing or failed offset query sets ledgergrid_kafka_lag_available to zero and omits the count. Check broker reachability and group permissions first. Investigate a sustained backlog using pending age, worker logs and blocked offsets. Do not advance offsets manually.
+
+After provisioning distinct OPERATOR_ACCOUNTS credentials, set REQUIRE_NAMED_OPERATORS=true in Compose or requireNamedOperators=true in Helm to reject shared fallback credentials. Verify the new accounts before rotating the old secret. The synthetic demo defaults to shared mode.
