@@ -66,7 +66,7 @@ func (a App) Routes(r *gin.Engine) {
 		}
 		tokens[token] = role
 	}
-	v := r.Group("/api/v1", func(g *gin.Context) {
+	v := r.Group("/api/v1", traceRequest, func(g *gin.Context) {
 		id := uuid.NewString()
 		g.Set("id", id)
 		g.Header("X-Request-ID", id)
@@ -119,7 +119,7 @@ func (a App) Routes(r *gin.Engine) {
 			if _, err = t.Exec(c, "INSERT INTO replay_requests(event_id,reason,request_id,actor) VALUES($1,$2,$3,$4)", id, b.Reason, requestID, actor); err != nil {
 				return err
 			}
-			if _, err = t.Exec(c, "INSERT INTO outbox(event_id) VALUES($1)", id); err != nil {
+			if _, err = t.Exec(c, "INSERT INTO outbox(event_id,traceparent) VALUES($1,$2)", id, traceParent(c)); err != nil {
 				return err
 			}
 			_, err = t.Exec(c, "SELECT append_audit($1,'REPLAY',$2,$3)", actor, id, b.Reason+"; request_id="+requestID.String())

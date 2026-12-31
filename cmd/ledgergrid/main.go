@@ -58,6 +58,9 @@ func main() {
 		return
 	}
 	a := app.App{DB: db}
+	stopTracing, err := app.StartTracing(c, mode)
+	check(err)
+	defer stopTracing()
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(gin.Recovery())
