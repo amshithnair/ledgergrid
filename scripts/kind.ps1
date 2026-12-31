@@ -43,13 +43,23 @@ if ($Action -eq 'rollback-test') {
     $before=(helm status lg -n $ns -o json | ConvertFrom-Json).version
     $original=(kubectl -n $ns get deploy lg-api -o json | ConvertFrom-Json).spec.template.metadata.annotations.'ledgergrid/revision'
     $trial="trial-$before"
-    helm upgrade lg $chart -n $ns --reuse-values --set-string "revision=$trial" --atomic --timeout 3m
+    $image=kubectl -n $ns get deploy lg-api -o jsonpath='{.spec.template.spec.containers[0].image}'
+    if ($image -eq "ledgergrid-local:$Tag") {throw 'Specify a different preloaded image using -Tag'}
+    helm upgrade lg $chart -n $ns --reuse-values --set-string "revision=$trial,image.tag=$Tag" --atomic --timeout 3m
     try {
         if ((kubectl -n $ns get deploy lg-api -o json | ConvertFrom-Json).spec.template.metadata.annotations.'ledgergrid/revision' -ne $trial) {throw 'Revision mismatch'}
+        foreach ($role in 'api','worker','publisher') {
+            if ((kubectl -n $ns get deploy "lg-$role" -o jsonpath='{.spec.template.spec.containers[0].image}') -ne "ledgergrid-local:$Tag") {throw 'Candidate image mismatch'}
+        }
+        & "$PSScriptRoot/kind-smoke.ps1"
     } finally {
         helm rollback lg $before -n $ns --wait --timeout 3m
     }
     if ((kubectl -n $ns get deploy lg-api -o json | ConvertFrom-Json).spec.template.metadata.annotations.'ledgergrid/revision' -ne $original) {throw 'Rollback mismatch'}
+    foreach ($role in 'api','worker','publisher') {
+        if ((kubectl -n $ns get deploy "lg-$role" -o jsonpath='{.spec.template.spec.containers[0].image}') -ne $image) {throw 'Restored image mismatch'}
+    }
+    & "$PSScriptRoot/kind-smoke.ps1"
 }
 foreach ($role in 'api','worker','publisher') {kubectl -n $ns rollout status "deployment/lg-$role" --timeout=120s}
 kubectl -n $ns get pods
