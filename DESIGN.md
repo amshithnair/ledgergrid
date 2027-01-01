@@ -29,3 +29,7 @@ An editorial, artifact-led presentation for a financial reliability lab: forest-
 - Desktop layouts use editorial two-column sections and a six-stage architecture path.
 - At tablet widths, feature and evidence sections stack and the architecture path becomes a three-column grid.
 - At phone widths, navigation becomes a disclosure menu, the architecture path becomes two columns and technical content wraps without horizontal scrolling.
+
+## Updated reference
+
+The current reference is https://obsidianos.com/ (replacing set.space). The centered serif hero, dark atmospheric opening, pill actions and dimensional product frame inform the composition. All product artwork, copy and interactions remain specific to Ledgergrid. The shared logo/favicon is `/ledgergrid.svg`, with forest `#0D2724` and mint `#B2F9BF` as the principal brand colors. The product preview is explicitly illustrative and does not expose live account data.

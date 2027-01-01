@@ -64,7 +64,7 @@ function formatInrMinor(minor: number) {
 }
 
 function BrandMark() {
-  return <span className="brand-mark" aria-hidden="true"><i/><i/><i/><i/></span>
+  return <img className="brand-mark" src="/ledgergrid.svg" width="32" height="32" alt=""/>
 }
 
 function HeroArtifact() {
@@ -82,12 +82,12 @@ function HeroArtifact() {
           <div><small>DELIVERIES</small><b>02</b></div>
         </div>
         <svg className="ledger-route" viewBox="0 0 520 126" fill="none" aria-hidden="true">
-          <path d="M22 76H166C198 76 198 30 230 30H335C366 30 366 92 398 92H498" stroke="#56604F" strokeWidth="1.5" strokeDasharray="4 5"/>
-          <path id="transaction-route" d="M22 76H166C198 76 198 30 230 30H335C366 30 366 92 398 92H498" stroke="#C9753D" strokeWidth="2"/>
-          <circle cx="22" cy="76" r="5" fill="#18280E"/>
-          <circle cx="230" cy="30" r="5" fill="#18280E"/>
-          <circle cx="498" cy="92" r="5" fill="#18280E"/>
-          <circle id="transaction-packet" r="5" fill="#C9753D"/>
+          <path d="M22 76H166C198 76 198 30 230 30H335C366 30 366 92 398 92H498" stroke="#516d61" strokeWidth="1.5" strokeDasharray="4 5"/>
+          <path id="transaction-route" d="M22 76H166C198 76 198 30 230 30H335C366 30 366 92 398 92H498" stroke="#39856c" strokeWidth="2"/>
+          <circle cx="22" cy="76" r="5" fill="#0d2724"/>
+          <circle cx="230" cy="30" r="5" fill="#0d2724"/>
+          <circle cx="498" cy="92" r="5" fill="#0d2724"/>
+          <circle id="transaction-packet" r="5" fill="#39856c"/>
         </svg>
         <div className="ledger-route__labels">
           <span>OUTBOX</span><span>WORKER</span><span>JOURNAL</span>
@@ -273,18 +273,28 @@ export function Landing() {
           <div className="hero__copy">
             <p className="hero__eyebrow"><span className="status-dot"/> INDEPENDENT FINANCIAL RELIABILITY LAB</p>
             <h1 id="hero-title" className="hero__title">
-              <span className="hero__title-line">Financial infrastructure.</span>
-              <span className="hero__title-line hero__title-line--accent">Built to withstand failure.</span>
+              <span className="hero__title-line">Every transaction.</span>
+              <span className="hero__title-line hero__title-line--accent">Accounted for.</span>
             </h1>
-            <p className="hero__summary">A transaction should stay correct when the message returns, the worker stops, or the database comes back.</p>
+            <p className="hero__summary">One place to trace a repayment, reconcile the ledger, and prove recovery. Built for the moments when distributed systems fail.</p>
             <div className="hero__actions">
               <Button asChild variant="accent">
-                <a href="#architecture">See how it holds <ArrowDownRight size={16}/></a>
+                <a href="/login">Open the console <ArrowRight size={16}/></a>
               </Button>
-              <a className="underlined-link" href={`${source}/docs/experiments/core.md`}>Read the failure proof <ArrowUpRight size={14}/></a>
+              <a className="underlined-link" href="#simulation">Explore the interactive lab <ArrowDownRight size={14}/></a>
             </div>
           </div>
-          <HeroArtifact/>
+          <div className="product-stage">
+            <div className="product-stage__bar"><span><i/><i/><i/></span><span>LEDGERGRID / OPERATIONS</span><span>SYNTHETIC PREVIEW</span></div>
+            <div className="product-stage__body">
+              <aside className="product-stage__rail" aria-hidden="true"><BrandMark/><span>Overview</span><span>Events</span><span>Journal</span><span>Reconcile</span></aside>
+              <div className="product-stage__workspace">
+                <div className="product-stage__heading"><div><small>YOUR RELIABILITY WORKSPACE</small><h2>A clear view of every effect.</h2></div><span className="product-stage__badge">Illustrative data</span></div>
+                <div className="product-stage__metrics"><div><small>COMMAND</small><strong>repay-0042</strong></div><div><small>DELIVERIES</small><strong>02 <em>received</em></strong></div><div><small>JOURNAL EFFECTS</small><strong>01 <em>applied</em></strong></div></div>
+                <HeroArtifact/>
+              </div>
+            </div>
+          </div>
           <div className="hero__folio" aria-hidden="true"><span>01</span><span>FINANCIAL SYSTEMS / 2027</span></div>
         </section>
 
