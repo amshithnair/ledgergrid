@@ -1,0 +1,15 @@
+ARG NODE_IMAGE
+FROM ${NODE_IMAGE} AS build
+WORKDIR /src
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/index.html web/main.tsx web/style.css web/tsconfig.json web/vite.config.mjs ./
+RUN VITE_SESSION_AUTH=1 npm run build
+
+FROM ${NODE_IMAGE}
+WORKDIR /app
+COPY --from=build /src/dist /app/dist
+COPY --chmod=0644 deploy/homelab/session-gateway.mjs /app/gateway.mjs
+USER node
+EXPOSE 8080
+CMD ["node", "/app/gateway.mjs"]
