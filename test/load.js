@@ -4,10 +4,11 @@ import crypto from 'k6/crypto'
 import {sleep,check} from 'k6'
 import {Trend} from 'k6/metrics'
 const latency=new Trend('completion_ms',true)
-const financial=__ENV.PROFILE==='repayments'
+const crash=__ENV.PROFILE==='worker-crash'
+const financial=crash||__ENV.PROFILE==='repayments'
 if(!financial && __ENV.PROFILE!=='intake')throw Error('Unknown load profile')
 export const options={summaryTrendStats:['avg','p(50)','p(95)','p(99)','max'],thresholds:{checks:['rate==1'],dropped_iterations:['count==0']},scenarios:{
- loans:financial?{executor:'constant-arrival-rate',rate:1,timeUnit:'1s',duration:'2m',preAllocatedVUs:8,maxVUs:15,gracefulStop:'70s'}:{executor:'ramping-arrival-rate',startRate:10,timeUnit:'1s',preAllocatedVUs:15,maxVUs:40,stages:[{target:10,duration:'15s'},{target:20,duration:'10s'}]}
+ loans:crash?{executor:'per-vu-iterations',vus:4,iterations:30,maxDuration:'6m'}:financial?{executor:'constant-arrival-rate',rate:1,timeUnit:'1s',duration:'2m',preAllocatedVUs:8,maxVUs:15,gracefulStop:'70s'}:{executor:'ramping-arrival-rate',startRate:10,timeUnit:'1s',preAllocatedVUs:15,maxVUs:40,stages:[{target:10,duration:'15s'},{target:20,duration:'10s'}]}
 }}
 function id(s){return crypto.sha256(s,'hex').slice(0,32).replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/,'$1-$2-$3-$4-$5')}
 export default function(){
@@ -33,7 +34,7 @@ function submit(seed,n,event_type,amount_minor){
  const body=JSON.stringify({event_id,loan_id:id('loan'+seed),source:'load-'+__ENV.SEED,event_type,schema_version:1,currency:'INR',amount_minor,business_ref:ref,occurred_at:'2026-12-31T00:00:00Z'})
  const r=http.post(url,body,{headers})
  if(!check(r,{accepted:r=>r.status===202}))return
- for(let i=0;i<120;i++){
+ for(let i=0;i<(crash?240:120);i++){
  sleep(0.5)
  const q=http.get(url+'/'+event_id,{headers,tags:{name:'event status'}})
  if(q.status!==200)break

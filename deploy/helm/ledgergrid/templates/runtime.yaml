@@ -1,4 +1,9 @@
 {{- $cfg := .Values }}
+{{- if $cfg.aws.enabled }}
+{{- if or $cfg.bridge (eq $cfg.image.pullPolicy "Never") (eq $cfg.database.host "db") (eq $cfg.broker "kafka:9092") }}
+{{- fail "AWS requires a registry digest, RDS endpoint and private MSK brokers without a lab bridge" }}
+{{- end }}
+{{- end }}
 {{- if and (ne $cfg.image.pullPolicy "Never") (not (regexMatch "^sha256:[0-9a-f]{64}$" $cfg.image.digest)) }}
 {{- fail "Registry pulls require a sha256 digest" }}
 {{- end }}
@@ -9,7 +14,7 @@ kind: Deployment
 metadata:
   name: {{ $.Release.Name }}-{{ $role }}
 spec:
-  replicas: 1
+  replicas: {{ ternary 2 1 $cfg.aws.enabled }}
   revisionHistoryLimit: 3
   progressDeadlineSeconds: 120
   strategy:
@@ -31,6 +36,19 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 35
+      {{- if $cfg.aws.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ $.Release.Name }}
+              app.kubernetes.io/component: {{ $role }}
+      volumes:
+        - name: rds-ca
+          configMap: {name: ledgergrid-rds-ca}
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -53,6 +71,10 @@ spec:
             {{- if eq $role "api" }}
             - {name: metrics, containerPort: 9090}
             {{- end }}
+          {{- if $cfg.aws.enabled }}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds, readOnly: true}
+          {{- end }}
           env:
             {{- with $cfg.otlpEndpoint }}
             - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ . | quote }}}
@@ -62,7 +84,15 @@ spec:
             - {name: PGUSER, value: {{ $cfg.database.user | quote }}}
             - {name: BROKER, value: {{ $cfg.broker | quote }}}
             {{- $keys := list "PGPASSWORD" }}
+            {{- if $cfg.aws.enabled }}
+            - {name: LEDGERGRID_PROFILE, value: aws}
+            - {name: PGSSLROOTCERT, value: /etc/rds/global-bundle.pem}
+            {{- $keys = concat $keys (list "KAFKA_USERNAME" "KAFKA_PASSWORD") }}
             {{- if eq $role "api" }}
+            - {name: COGNITO_ISSUER, value: {{ required "Cognito issuer required" $cfg.aws.issuer | quote }}}
+            - {name: COGNITO_CLIENT_ID, value: {{ required "App client required" $cfg.aws.clientId | quote }}}
+            {{- end }}
+            {{- else if eq $role "api" }}
             - {name: REQUIRE_NAMED_OPERATORS, value: {{ $cfg.requireNamedOperators | default false | quote }}}
             - name: OPERATOR_ACCOUNTS
               valueFrom:

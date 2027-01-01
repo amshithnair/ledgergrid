@@ -1,5 +1,7 @@
 # LEDGERGRID
 
+[Manual AWS pilot setup](docs/runbooks/aws.md) · [EKS values template](deploy/aws/example.yaml) · [Backups and alerts](deploy/aws/recovery.yaml)
+
 **What happens if a worker records a repayment and crashes before it acknowledges Kafka?** LEDGERGRID lets you reproduce that failure window, inspect the redelivery, and verify that the loan balance and journal changed only once.
 
 The lab runs a synthetic loan from acquisition through final repayment. PostgreSQL records financial effects, Kafka delivers commands, and an optional Temporal workflow coordinates the lifecycle. An independent manifest tells you whether the journal contains what you expected.

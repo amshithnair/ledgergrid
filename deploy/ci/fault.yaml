@@ -1,0 +1,18 @@
+services:
+  db:
+    volumes: !reset []
+    tmpfs: [/var/lib/postgresql/data]
+  kafka:
+    volumes: !reset []
+    tmpfs: ["/var/lib/kafka/data:uid=1000,gid=1000,mode=0770"]
+    environment:
+      KAFKA_NUM_PARTITIONS: 3
+  api:
+    image: ${CANDIDATE:?}
+    ports: !reset []
+  worker:
+    image: ${CANDIDATE:?}
+  publisher:
+    image: ${CANDIDATE:?}
+  migrate:
+    image: ${CANDIDATE:?}

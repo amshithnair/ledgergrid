@@ -12,6 +12,8 @@ broker: kafka:9092
 # Only for the kind bridge to an existing, migrated Compose lab.
 bridge: {}
 revision: "1"
+aws:
+  enabled: false
 resources:
   requests:
     cpu: 25m

@@ -1,0 +1,86 @@
+{{- if .Values.aws.enabled }}
+{{- if .Values.aws.migrate }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-schema-{{ .Release.Revision }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: {type: RuntimeDefault}
+      volumes:
+        - name: rds-ca
+          configMap: {name: ledgergrid-rds-ca}
+      containers:
+        - name: migrate
+          image: "{{ .Values.image.repository }}@{{ .Values.image.digest }}"
+          args: ["migrate"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: rds-ca, mountPath: /etc/rds, readOnly: true}
+          env:
+            - {name: LEDGERGRID_PROFILE, value: aws}
+            - {name: PGSSLROOTCERT, value: /etc/rds/global-bundle.pem}
+            - {name: PGHOST, value: {{ .Values.database.host | quote }}}
+            - {name: PGDATABASE, value: {{ .Values.database.name | quote }}}
+            - name: PGUSER
+              valueFrom:
+                secretKeyRef: {name: ledgergrid-migration, key: PGUSER}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: ledgergrid-migration, key: PGPASSWORD}
+            - name: APP_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.secret }}, key: PGPASSWORD}
+{{- end }}
+{{- range $role := list "api" "publisher" "worker" }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: {{ $role }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-api
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: {{ required "ACM certificate required" .Values.aws.certificate | quote }}
+    alb.ingress.kubernetes.io/healthcheck-path: /health/ready
+spec:
+  ingressClassName: alb
+  rules:
+    - host: {{ required "Internal DNS name required" .Values.aws.host | quote }}
+      http:
+        paths:
+          - path: /api/v1
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-api
+                port: {number: 8080}
+{{- end }}

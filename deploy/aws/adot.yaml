@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: ledgergrid-adot}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: ledgergrid-adot}
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 350
+      batch: {}
+    exporters:
+      awsxray:
+        region: ${env:AWS_REGION}
+    service:
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter,batch]
+          exporters: [awsxray]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: ledgergrid-adot}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: ledgergrid-adot}
+  template:
+    metadata:
+      labels: {app: ledgergrid-adot}
+    spec:
+      serviceAccountName: ledgergrid-adot
+      volumes:
+        - name: config
+          configMap: {name: ledgergrid-adot}
+      containers:
+        - name: collector
+          image: public.ecr.aws/aws-observability/aws-otel-collector:v0.52.0
+          args: ["--config=/etc/adot/config.yaml"]
+          env:
+            - {name: AWS_REGION, value: ap-south-1}
+          volumeMounts:
+            - {name: config, mountPath: /etc/adot, readOnly: true}
+          readinessProbe:
+            tcpSocket: {port: 4318}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: adot}
+spec:
+  selector: {app: ledgergrid-adot}
+  ports:
+    - {name: otlp-http, port: 4318, targetPort: 4318}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: ledgergrid-adot}
+spec:
+  podSelector:
+    matchLabels: {app: ledgergrid-adot}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [api,worker,publisher]
+      ports: [{port: 4318, protocol: TCP}]

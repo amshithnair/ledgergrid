@@ -1,0 +1,19 @@
+# Render fixture only. Replace every example value before a deployment.
+aws:
+  enabled: true
+  migrate: true
+  host: ledger.example.com
+  certificate: arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000
+  issuer: https://cognito-idp.ap-south-1.amazonaws.com/ap-south-1_EXAMPLE
+  clientId: example
+image:
+  repository: 000000000000.dkr.ecr.ap-south-1.amazonaws.com/ledgergrid
+  digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  pullPolicy: IfNotPresent
+database:
+  host: ledgergrid.example.ap-south-1.rds.amazonaws.com
+broker: b-1.example.kafka.ap-south-1.amazonaws.com:9096,b-2.example.kafka.ap-south-1.amazonaws.com:9096
+otlpEndpoint: http://adot.ledgergrid.svc.cluster.local:4318
+resources:
+  requests: {cpu: 250m, memory: 256Mi}
+  limits: {cpu: 1000m, memory: 512Mi}
