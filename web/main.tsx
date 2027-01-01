@@ -2,6 +2,7 @@
 import React,{useEffect,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import './style.css'
+import {Landing} from './Landing'
 
 type Row=Record<string,any>
 type Account={username:string,role:'OPERATOR'|'VIEWER'}
@@ -100,5 +101,7 @@ function Console(){
  </>}
  </main></>
 }
-createRoot(document.getElementById('root')!).render(<Console/>)
+createRoot(document.getElementById('root')!).render(
+  sessionMode && window.location.pathname === '/' ? <Landing/> : <Console/>
+)
 

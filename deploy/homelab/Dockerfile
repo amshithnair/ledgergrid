@@ -3,7 +3,8 @@ FROM ${NODE_IMAGE} AS build
 WORKDIR /src
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
-COPY web/index.html web/main.tsx web/style.css web/tsconfig.json web/vite.config.mjs ./
+COPY web/index.html web/main.tsx web/Landing.tsx web/landing.css web/style.css web/tsconfig.json web/vite.config.mjs ./
+COPY web/public ./public
 RUN VITE_SESSION_AUTH=1 npm run build
 
 FROM ${NODE_IMAGE}

@@ -127,6 +127,11 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       return res.end(index)
     }
+    if (req.url === '/ledgergrid.svg') {
+      const icon = await readFile(join(dist, 'ledgergrid.svg'))
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml' })
+      return res.end(icon)
+    }
     const asset = req.url.match(/^\/assets\/([a-zA-Z0-9_-]+\.(js|css|woff2|svg))$/)
     if (!asset) return json(res, 404, { code: 'NOT_FOUND' })
     let data
