@@ -32,3 +32,5 @@ Jenkins runs in the isolated `LedgergridCI` WSL distribution. Keep a WSL session
 - Argo CD Core dashboard: resume Docker Desktop, verify the kind cluster is running, then run `.local/argocd.exe --kubeconfig .local/kind.yaml admin dashboard --namespace argocd --address 127.0.0.1 --port 18089`. Open http://127.0.0.1:18089/ while the command remains active.
 
 Neither administration dashboard is exposed through the public hostname. Argo CD manages the separate local Kubernetes lab; the homelab release uses Docker Compose and its session gateway. Docker Desktop was manually paused during this verification, so a fresh Argo CD sync has not yet been claimed.
+
+If Windows cannot reach Jenkins despite the controller running inside WSL, run `node scripts/ci/jenkins-dashboard.mjs` in PowerShell and keep it open. The optional bridge binds only Windows loopback, connects to WSL loopback as `lgcontroller`, and retains Jenkins authentication. It does not expose a new LAN listener or read credentials. Stop it with Ctrl+C when finished. The dashboard login page was verified through this bridge.
