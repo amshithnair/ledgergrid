@@ -119,7 +119,7 @@ npm ci
 npm run dev -- --port 15174 --strictPort
 ```
 
-Open [the console](http://127.0.0.1:15174) and enter `VIEWER_TOKEN` from the root `.env` file. Inspect an event to see its loan journal and audit history. Under **Audit**, select **Verify chain**. **Failure lab** displays recorded experiments. Refresh the other views to retrieve current API data.
+Open [the operations console](http://127.0.0.1:15174/login) and enter `VIEWER_TOKEN` from the root `.env` file. Inspect an event to see its loan journal and audit history. Under **Audit**, select **Verify chain**. **Failure lab** displays recorded experiments. Refresh the other views to retrieve current API data.
 
 ### API access
 

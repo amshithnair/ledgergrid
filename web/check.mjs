@@ -10,7 +10,7 @@ try{
  browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'})
  const page=await browser.newPage()
  page.setDefaultTimeout(12000)
- await page.goto('http://127.0.0.1:15173')
+ await page.goto('http://127.0.0.1:15173/login')
  await page.getByLabel('Local token').fill(key)
  const click=name=>page.getByRole('button',{name,exact:true}).first().click()
  await click('Unlock')

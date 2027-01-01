@@ -102,6 +102,6 @@ function Console(){
  </main></>
 }
 createRoot(document.getElementById('root')!).render(
-  sessionMode && window.location.pathname === '/' ? <Landing/> : <Console/>
+  window.location.pathname === '/' ? <Landing/> : <Console/>
 )
 
