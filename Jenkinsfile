@@ -30,8 +30,9 @@ pipeline {
     }
     stage('Console') {
       steps {
+        sh 'node --test deploy/homelab/session-gateway.test.mjs'
         dir('web') {
-          sh 'npm ci && npm run build'
+          sh 'npm ci && npm run build && VITE_SESSION_AUTH=1 npm run build'
         }
       }
     }
