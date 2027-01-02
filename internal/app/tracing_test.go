@@ -11,8 +11,9 @@ import (
 
 func TestDeliveryTrace(t *testing.T) {
 	exporter := tracetest.NewInMemoryExporter()
-	provider := sdk.NewTracerProvider(sdk.WithSyncer(exporter))
-	defer otel.SetTracerProvider(otel.GetTracerProvider())
+	provider := sdk.NewTracerProvider(sdk.WithSyncer(exporter), sdk.WithSampler(sdk.AlwaysSample()))
+	previous := otel.GetTracerProvider()
+	defer otel.SetTracerProvider(previous)
 	otel.SetTracerProvider(provider)
 	c := context.Background()
 	api, s := provider.Tracer("test").Start(c, "api")
